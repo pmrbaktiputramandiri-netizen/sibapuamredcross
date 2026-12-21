@@ -1,7 +1,9 @@
 import React, { createContext, useContext, useEffect, useState, useCallback, useMemo } from 'react';
 import {
+  getRedirectResult,
   onAuthStateChanged,
   signInWithPopup,
+  signInWithRedirect,
   signOut as firebaseSignOut,
   type User,
 } from 'firebase/auth';
@@ -63,6 +65,29 @@ function storeLoginMode(mode: LoginMode) {
   }
 }
 
+function formatAuthErrorMessage(err: unknown): string {
+  const code = (err as { code?: string })?.code || '';
+  const host = typeof window !== 'undefined' ? window.location.hostname : '';
+  switch (code) {
+    case 'auth/unauthorized-domain':
+      return `Domain "${host}" belum diizinkan di Firebase Authentication. Tambahkan "${host}" di Firebase Console → Authentication → Settings → Authorized domains.`;
+    case 'auth/popup-blocked':
+      return 'Popup login diblokir oleh browser. Izinkan popup untuk situs ini atau gunakan opsi masuk lewat pengalihan halaman.';
+    case 'auth/popup-closed-by-user':
+      return `Jendela login Google tertutup sebelum selesai. Jika popup langsung hilang, pastikan domain "${host}" sudah ditambahkan di Authorized domains Firebase atau coba masuk tanpa popup.`;
+    case 'auth/cancelled-popup-request':
+      return '';
+    case 'auth/operation-not-supported-in-this-environment':
+      return 'Browser ini tidak mendukung popup login. Silakan gunakan opsi masuk lewat pengalihan halaman.';
+    case 'auth/network-request-failed':
+      return 'Koneksi jaringan ke layanan login Google gagal. Periksa koneksi internet Anda lalu coba kembali.';
+    default:
+      return code
+        ? `Gagal masuk dengan akun Google (${code}). Silakan coba kembali.`
+        : 'Gagal masuk dengan akun Google. Silakan coba kembali.';
+  }
+}
+
 interface AuthContextValue {
   user: User | null;
   authReady: boolean;
@@ -82,6 +107,7 @@ interface AuthContextValue {
   signingIn: boolean;
   authError: string | null;
   signInWithGoogle: (mode?: LoginMode) => Promise<void>;
+  signInWithGoogleRedirect: (mode?: LoginMode) => Promise<void>;
   signOut: () => Promise<void>;
   refreshRole: () => Promise<void>;
 }
@@ -294,6 +320,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     void testConnection();
+    void getRedirectResult(auth).catch((err) => {
+      const msg = formatAuthErrorMessage(err);
+      if (msg) setAuthError(msg);
+    });
     const unsub = onAuthStateChanged(auth, async (nextUser) => {
       setUser(nextUser);
       setAuthError(null);
@@ -324,13 +354,26 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       try {
         await signInWithPopup(auth, googleProvider);
       } catch (err) {
-        const code = (err as { code?: string })?.code;
-        if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
-          setAuthError(null);
-        } else {
-          setAuthError('Gagal masuk dengan akun Google. Silakan coba kembali.');
-        }
+        const msg = formatAuthErrorMessage(err);
+        setAuthError(msg || null);
       } finally {
+        setSigningIn(false);
+      }
+    },
+    [loginMode, setLoginMode]
+  );
+
+  const signInWithGoogleRedirect = useCallback(
+    async (mode?: LoginMode) => {
+      const targetMode = mode || loginMode;
+      setLoginMode(targetMode);
+      setSigningIn(true);
+      setAuthError(null);
+      try {
+        await signInWithRedirect(auth, googleProvider);
+      } catch (err) {
+        const msg = formatAuthErrorMessage(err);
+        setAuthError(msg || 'Gagal mengalihkan ke halaman login Google.');
         setSigningIn(false);
       }
     },
@@ -396,6 +439,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     signingIn,
     authError,
     signInWithGoogle,
+    signInWithGoogleRedirect,
     signOut,
     refreshRole,
   };

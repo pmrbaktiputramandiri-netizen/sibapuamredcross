@@ -37,8 +37,16 @@ const PORTAL_META: Record<
 };
 
 export function LoginScreen() {
-  const { signInWithGoogle, signingIn, authError, loginMode, setLoginMode } = useAuth();
+  const {
+    signInWithGoogle,
+    signInWithGoogleRedirect,
+    signingIn,
+    authError,
+    loginMode,
+    setLoginMode,
+  } = useAuth();
   const activeMeta = PORTAL_META[loginMode];
+  const isStandalone = typeof window !== 'undefined' && window.self === window.top;
 
   return (
     <div className="min-h-screen bg-[#F8F9FA] flex items-center justify-center p-4 sm:p-8">
@@ -130,6 +138,17 @@ export function LoginScreen() {
                 <span>{signingIn ? 'Membuka Google...' : activeMeta.cta}</span>
                 <ArrowRight className="w-4 h-4" />
               </button>
+
+              {(isStandalone || Boolean(authError)) && (
+                <button
+                  type="button"
+                  disabled={signingIn}
+                  onClick={() => void signInWithGoogleRedirect(loginMode)}
+                  className="w-full text-center text-xs font-medium text-slate-600 hover:text-[#B91C1C] underline underline-offset-2 cursor-pointer disabled:opacity-50"
+                >
+                  Popup tertutup / diblokir? Masuk tanpa popup (alihkan halaman)
+                </button>
+              )}
 
               <p className="text-[11px] text-slate-500 leading-snug">{activeMeta.note}</p>
             </div>
