@@ -372,7 +372,7 @@ service cloud.firestore {
 
     function isValidPrivateUnitSettings(data) {
       return data.keys().hasAll(['updatedBy', 'updatedAt']) &&
-        data.keys().hasOnly(['address', 'city', 'phone', 'email', 'letterCodePrefix', 'pembinaName', 'pembinaNip', 'headName', 'secretaryName', 'treasurerName', 'uksCoordinatorName', 'trainingCoordinatorName', 'updatedBy', 'updatedAt']) &&
+        data.keys().hasOnly(['address', 'city', 'phone', 'email', 'letterCodePrefix', 'pembinaName', 'pembinaNip', 'headName', 'viceHeadName', 'secretaryName', 'treasurerName', 'uksCoordinatorName', 'trainingCoordinatorName', 'updatedBy', 'updatedAt']) &&
         isOptionalString(data, 'address', 300) &&
         isOptionalString(data, 'city', 80) &&
         isOptionalString(data, 'phone', 40) &&
@@ -381,6 +381,7 @@ service cloud.firestore {
         isOptionalString(data, 'pembinaName', 120) &&
         isOptionalString(data, 'pembinaNip', 60) &&
         isOptionalString(data, 'headName', 120) &&
+        isOptionalString(data, 'viceHeadName', 120) &&
         isOptionalString(data, 'secretaryName', 120) &&
         isOptionalString(data, 'treasurerName', 120) &&
         isOptionalString(data, 'uksCoordinatorName', 120) &&
@@ -779,7 +780,7 @@ service cloud.firestore {
           (docId == 'public' && isValidPublicUnitSettings(incoming()) &&
             incoming().diff(existing()).affectedKeys().hasOnly(['unitName', 'schoolName', 'tagline', 'tier', 'logoUrl', 'academicYear', 'footerNote', 'updatedBy', 'updatedAt'])) ||
           (docId == 'unit' && isValidPrivateUnitSettings(incoming()) &&
-            incoming().diff(existing()).affectedKeys().hasOnly(['address', 'city', 'phone', 'email', 'letterCodePrefix', 'pembinaName', 'pembinaNip', 'headName', 'secretaryName', 'treasurerName', 'uksCoordinatorName', 'trainingCoordinatorName', 'updatedBy', 'updatedAt']))
+            incoming().diff(existing()).affectedKeys().hasOnly(['address', 'city', 'phone', 'email', 'letterCodePrefix', 'pembinaName', 'pembinaNip', 'headName', 'viceHeadName', 'secretaryName', 'treasurerName', 'uksCoordinatorName', 'trainingCoordinatorName', 'updatedBy', 'updatedAt']))
         );
       allow delete: if false;
     }

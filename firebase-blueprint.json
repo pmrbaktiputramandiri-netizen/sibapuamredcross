@@ -350,6 +350,7 @@
         "pembinaName": { "type": "string", "maxLength": 120 },
         "pembinaNip": { "type": "string", "maxLength": 60 },
         "headName": { "type": "string", "maxLength": 120 },
+        "viceHeadName": { "type": "string", "maxLength": 120 },
         "secretaryName": { "type": "string", "maxLength": 120 },
         "treasurerName": { "type": "string", "maxLength": 120 },
         "uksCoordinatorName": { "type": "string", "maxLength": 120 },

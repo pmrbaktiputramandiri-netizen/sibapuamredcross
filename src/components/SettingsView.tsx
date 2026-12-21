@@ -420,6 +420,17 @@ export function SettingsView({ isAdmin, onToast }: SettingsViewProps) {
               />
             </div>
             <div>
+              <FieldLabel label="Wakil Ketua PMR" htmlFor="set-vhead" />
+              <input
+                id="set-vhead"
+                disabled={!isAdmin}
+                value={form.viceHeadName}
+                onChange={(e) => setForm({ ...form, viceHeadName: e.target.value })}
+                maxLength={120}
+                className={inputClass}
+              />
+            </div>
+            <div>
               <FieldLabel label="Sekretaris PMR" htmlFor="set-sec" />
               <input
                 id="set-sec"

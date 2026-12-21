@@ -303,6 +303,7 @@ export interface UnitSettings {
   pembinaName: string;
   pembinaNip: string;
   headName: string;
+  viceHeadName: string;
   secretaryName: string;
   treasurerName: string;
   uksCoordinatorName: string;
@@ -325,6 +326,7 @@ export const DEFAULT_UNIT_SETTINGS: UnitSettings = {
   pembinaName: '',
   pembinaNip: '',
   headName: '',
+  viceHeadName: '',
   secretaryName: '',
   treasurerName: '',
   uksCoordinatorName: '',
