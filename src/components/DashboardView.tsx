@@ -17,6 +17,7 @@ import type {
   Member,
 } from '../types';
 import { formatDateID, formatRupiah, isExpiringSoon } from '../types';
+import { OnlineUsersStrip } from './OnlineUsersWidget';
 
 interface DashboardViewProps {
   members: Member[];
@@ -28,6 +29,7 @@ interface DashboardViewProps {
   medicineLogs: MedicineLog[];
   materials: Material[];
   isAdmin: boolean;
+  currentUid?: string;
   alreadySeeded: boolean;
   seeding: boolean;
   onSeedDemo: () => void;
@@ -44,6 +46,7 @@ export function DashboardView({
   medicineLogs,
   materials,
   isAdmin,
+  currentUid,
   alreadySeeded,
   seeding,
   onSeedDemo,
@@ -94,6 +97,8 @@ export function DashboardView({
           </button>
         </div>
       )}
+
+      {currentUid && <OnlineUsersStrip currentUid={currentUid} />}
 
       {/* 4-column KPI strip */}
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">

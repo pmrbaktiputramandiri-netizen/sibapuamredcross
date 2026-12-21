@@ -53,6 +53,7 @@ export function FinanceView({
     receiptRef: '',
     officerName: defaultOfficerName,
   });
+  const [customCategory, setCustomCategory] = useState('');
 
   const [deleteTarget, setDeleteTarget] = useState<FinanceTransaction | null>(null);
   const [deleting, setDeleting] = useState(false);
@@ -84,6 +85,7 @@ export function FinanceView({
 
   const openCreate = (presetType: FinanceType = 'pemasukan') => {
     setEditing(null);
+    setCustomCategory('');
     setForm({
       date: todayISO(),
       type: presetType,
@@ -100,11 +102,15 @@ export function FinanceView({
   };
 
   const openEdit = (tx: FinanceTransaction) => {
+    const cats =
+      tx.type === 'pemasukan' ? FINANCE_INCOME_CATEGORIES : FINANCE_EXPENSE_CATEGORIES;
+    const isPreset = cats.includes(tx.category) && tx.category !== 'Lainnya';
     setEditing(tx);
+    setCustomCategory(isPreset || tx.category === 'Lainnya' ? '' : tx.category);
     setForm({
       date: tx.date,
       type: tx.type,
-      category: tx.category,
+      category: isPreset ? tx.category : 'Lainnya',
       amount: String(tx.amount),
       description: tx.description,
       receiptRef: tx.receiptRef || '',
@@ -116,10 +122,15 @@ export function FinanceView({
   const handleTypeChange = (nextType: FinanceType) => {
     const cats =
       nextType === 'pemasukan' ? FINANCE_INCOME_CATEGORIES : FINANCE_EXPENSE_CATEGORIES;
+    const keep = form.category === 'Lainnya' || cats.includes(form.category);
+    if (!keep) {
+      setCustomCategory('');
+    }
     setForm((prev) => ({
       ...prev,
       type: nextType,
-      category: cats.includes(prev.category) ? prev.category : cats[0],
+      category:
+        prev.category === 'Lainnya' || cats.includes(prev.category) ? prev.category : cats[0],
     }));
   };
 
@@ -127,8 +138,16 @@ export function FinanceView({
     e.preventDefault();
     const amountNum = Math.round(Number(form.amount));
     const description = clampStr(form.description, 300);
-    const category = clampStr(form.category, 60);
+    const category =
+      form.category === 'Lainnya'
+        ? clampStr(customCategory, 60)
+        : clampStr(form.category, 60);
     const officerName = clampStr(form.officerName || defaultOfficerName, 120);
+
+    if (form.category === 'Lainnya' && !category) {
+      onToast('error', 'Sebutkan nama kategori lainnya terlebih dahulu.');
+      return;
+    }
 
     if (
       !/^\d{4}-\d{2}-\d{2}$/.test(form.date) ||
@@ -478,7 +497,11 @@ export function FinanceView({
               <select
                 id="fin-cat"
                 value={form.category}
-                onChange={(e) => setForm({ ...form, category: e.target.value })}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setForm({ ...form, category: val });
+                  if (val !== 'Lainnya') setCustomCategory('');
+                }}
                 className={inputClass}
               >
                 {categories.map((c) => (
@@ -487,6 +510,26 @@ export function FinanceView({
               </select>
             </div>
           </div>
+
+          {form.category === 'Lainnya' && (
+            <div>
+              <FieldLabel label="Sebutkan Kategori Lainnya" required htmlFor="fin-cat-custom" />
+              <input
+                id="fin-cat-custom"
+                value={customCategory}
+                onChange={(e) => setCustomCategory(e.target.value)}
+                placeholder={
+                  form.type === 'pemasukan'
+                    ? 'Contoh: Bantuan Alumni, Sponsor Kegiatan'
+                    : 'Contoh: Sewa Tenda, Transportasi Lomba'
+                }
+                maxLength={60}
+                required
+                autoFocus
+                className={inputClass}
+              />
+            </div>
+          )}
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>

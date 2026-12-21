@@ -275,7 +275,7 @@ service cloud.firestore {
         isValidId(data.id) &&
         data.code is string && data.code.size() >= 1 && data.code.size() <= 40 &&
         data.name is string && data.name.size() >= 1 && data.name.size() <= 140 &&
-        data.category in ['Tandu & Evakuasi', 'Alat Medis', 'Perlengkapan Latihan', 'Administrasi', 'Lainnya'] &&
+        data.category is string && data.category.size() >= 1 && data.category.size() <= 60 &&
         data.quantity is int && data.quantity >= 0 && data.quantity <= 1000000 &&
         data.unit is string && data.unit.size() >= 1 && data.unit.size() <= 30 &&
         data.condition in ['Baik', 'Rusak Ringan', 'Rusak Berat'] &&
@@ -294,7 +294,7 @@ service cloud.firestore {
         isValidId(data.id) &&
         data.code is string && data.code.size() >= 1 && data.code.size() <= 40 &&
         data.name is string && data.name.size() >= 1 && data.name.size() <= 140 &&
-        data.category in ['Analgesik', 'Antiseptik', 'Perban & Kasa', 'Pencernaan', 'Pernapasan', 'Alat Habis Pakai', 'Lainnya'] &&
+        data.category is string && data.category.size() >= 1 && data.category.size() <= 60 &&
         data.unit is string && data.unit.size() >= 1 && data.unit.size() <= 30 &&
         data.stock is int && data.stock >= 0 && data.stock <= 1000000 &&
         data.minStock is int && data.minStock >= 0 && data.minStock <= 1000000 &&
@@ -388,6 +388,18 @@ service cloud.firestore {
         isOptionalString(data, 'trainingCoordinatorName', 120) &&
         isValidId(data.updatedBy) &&
         data.updatedAt is timestamp;
+    }
+
+    function isValidPresence(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'role', 'levelName', 'online', 'lastSeen']) &&
+        data.keys().hasOnly(['uid', 'displayName', 'role', 'levelName', 'photoUrl', 'online', 'lastSeen']) &&
+        isValidId(data.uid) &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120 &&
+        data.role in ['member', 'officer', 'admin'] &&
+        data.levelName is string && data.levelName.size() >= 1 && data.levelName.size() <= 80 &&
+        isOptionalString(data, 'photoUrl', 500) &&
+        data.online is bool &&
+        data.lastSeen is timestamp;
     }
 
     // ---------------------------------------------------------
@@ -783,6 +795,32 @@ service cloud.firestore {
             incoming().diff(existing()).affectedKeys().hasOnly(['address', 'city', 'phone', 'email', 'letterCodePrefix', 'pembinaName', 'pembinaNip', 'headName', 'viceHeadName', 'secretaryName', 'treasurerName', 'uksCoordinatorName', 'trainingCoordinatorName', 'updatedBy', 'updatedAt']))
         );
       allow delete: if false;
+    }
+
+    // ---------------------------------------------------------
+    // Live Online Presence (Non-PII display fields only)
+    // ---------------------------------------------------------
+    match /presence/{uid} {
+      allow get: if isValidId(uid) && isVerified();
+      allow list: if isVerified() && resource.data.online == true;
+      allow create: if isOwner(uid) && isValidId(uid) && isValidPresence(incoming()) &&
+        incoming().uid == uid &&
+        incoming().lastSeen == request.time &&
+        (
+          incoming().role == 'member' ||
+          (incoming().role == 'officer' && isOfficer()) ||
+          (incoming().role == 'admin' && isAdmin())
+        );
+      allow update: if isOwner(uid) && isValidId(uid) && isValidPresence(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().lastSeen == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'role', 'levelName', 'photoUrl', 'online', 'lastSeen']) &&
+        (
+          incoming().role == 'member' ||
+          (incoming().role == 'officer' && isOfficer()) ||
+          (incoming().role == 'admin' && isAdmin())
+        );
+      allow delete: if isValidId(uid) && (isOwner(uid) || isAdmin());
     }
   }
 }

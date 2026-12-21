@@ -55,6 +55,7 @@ export function InventoryView({
     officerName: defaultOfficerName,
     notes: '',
   });
+  const [customCategory, setCustomCategory] = useState('');
 
   const [deleteTarget, setDeleteTarget] = useState<InventoryItem | null>(null);
   const [deleting, setDeleting] = useState(false);
@@ -76,6 +77,7 @@ export function InventoryView({
 
   const openCreate = () => {
     setEditing(null);
+    setCustomCategory('');
     setForm({
       code: '',
       name: '',
@@ -92,11 +94,13 @@ export function InventoryView({
   };
 
   const openEdit = (item: InventoryItem) => {
+    const isPreset = INVENTORY_CATEGORIES.includes(item.category) && item.category !== 'Lainnya';
     setEditing(item);
+    setCustomCategory(isPreset || item.category === 'Lainnya' ? '' : item.category);
     setForm({
       code: item.code,
       name: item.name,
-      category: item.category,
+      category: isPreset ? item.category : 'Lainnya',
       quantity: String(item.quantity),
       unit: item.unit,
       condition: item.condition,
@@ -112,12 +116,21 @@ export function InventoryView({
     e.preventDefault();
     const code = clampStr(form.code, 40);
     const name = clampStr(form.name, 140);
+    const category =
+      form.category === 'Lainnya'
+        ? clampStr(customCategory, 60)
+        : clampStr(form.category, 60);
     const unit = clampStr(form.unit, 30);
     const location = clampStr(form.location, 120);
     const officerName = clampStr(form.officerName || defaultOfficerName, 120);
     const quantity = Math.max(0, Math.round(Number(form.quantity)));
 
-    if (!code || !name || !unit || !location || !officerName || !Number.isFinite(quantity)) {
+    if (form.category === 'Lainnya' && !category) {
+      onToast('error', 'Sebutkan nama kategori lainnya terlebih dahulu.');
+      return;
+    }
+
+    if (!code || !name || !category || !unit || !location || !officerName || !Number.isFinite(quantity)) {
       onToast('error', 'Lengkapi seluruh kolom wajib inventaris barang.');
       return;
     }
@@ -129,7 +142,7 @@ export function InventoryView({
       const payload = {
         code,
         name,
-        category: form.category,
+        category,
         quantity,
         unit,
         condition: form.condition,
@@ -394,7 +407,11 @@ export function InventoryView({
               <select
                 id="inv-cat"
                 value={form.category}
-                onChange={(e) => setForm({ ...form, category: e.target.value as InventoryCategory })}
+                onChange={(e) => {
+                  const val = e.target.value as InventoryCategory;
+                  setForm({ ...form, category: val });
+                  if (val !== 'Lainnya') setCustomCategory('');
+                }}
                 className={inputClass}
               >
                 {INVENTORY_CATEGORIES.map((c) => (
@@ -427,6 +444,22 @@ export function InventoryView({
               />
             </div>
           </div>
+
+          {form.category === 'Lainnya' && (
+            <div>
+              <FieldLabel label="Sebutkan Kategori Lainnya" required htmlFor="inv-cat-custom" />
+              <input
+                id="inv-cat-custom"
+                value={customCategory}
+                onChange={(e) => setCustomCategory(e.target.value)}
+                placeholder="Contoh: Tenda & Terpal, Peralatan Dapur"
+                maxLength={60}
+                required
+                autoFocus
+                className={inputClass}
+              />
+            </div>
+          )}
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>

@@ -88,6 +88,7 @@ export function MedicineView({
     location: 'Lemari Obat UKS',
     notes: '',
   });
+  const [customCategory, setCustomCategory] = useState('');
 
   // Stock IN / OUT transaction modal (with officer recorded!)
   const [txModalOpen, setTxModalOpen] = useState(false);
@@ -159,6 +160,7 @@ export function MedicineView({
 
   const openCreateMed = () => {
     setEditingMed(null);
+    setCustomCategory('');
     setMedForm({
       code: '',
       name: '',
@@ -174,11 +176,13 @@ export function MedicineView({
   };
 
   const openEditMed = (med: Medicine) => {
+    const isPreset = MEDICINE_CATEGORIES.includes(med.category) && med.category !== 'Lainnya';
     setEditingMed(med);
+    setCustomCategory(isPreset || med.category === 'Lainnya' ? '' : med.category);
     setMedForm({
       code: med.code,
       name: med.name,
-      category: med.category,
+      category: isPreset ? med.category : 'Lainnya',
       unit: med.unit,
       stock: String(med.stock),
       minStock: String(med.minStock),
@@ -213,13 +217,22 @@ export function MedicineView({
     e.preventDefault();
     const code = clampStr(medForm.code, 40);
     const name = clampStr(medForm.name, 140);
+    const category =
+      medForm.category === 'Lainnya'
+        ? clampStr(customCategory, 60)
+        : clampStr(medForm.category, 60);
     const unit = clampStr(medForm.unit, 30);
     const location = clampStr(medForm.location, 120);
     const minStock = Math.max(0, Math.round(Number(medForm.minStock)));
     const initialStock = Math.max(0, Math.round(Number(medForm.stock)));
 
-    if (!code || !name || !unit || !location || !Number.isFinite(minStock)) {
-      onToast('error', 'Lengkapi kode, nama obat, satuan, stok minimum, dan lokasi simpan.');
+    if (medForm.category === 'Lainnya' && !category) {
+      onToast('error', 'Sebutkan nama kategori lainnya terlebih dahulu.');
+      return;
+    }
+
+    if (!code || !name || !category || !unit || !location || !Number.isFinite(minStock)) {
+      onToast('error', 'Lengkapi kode, nama obat, kategori, satuan, stok minimum, dan lokasi simpan.');
       return;
     }
 
@@ -235,7 +248,7 @@ export function MedicineView({
         await updateDoc(ref, {
           code,
           name,
-          category: medForm.category,
+          category,
           unit,
           minStock,
           expiryDate,
@@ -249,7 +262,7 @@ export function MedicineView({
           id,
           code,
           name,
-          category: medForm.category,
+          category,
           unit,
           stock: initialStock,
           minStock,
@@ -857,7 +870,11 @@ export function MedicineView({
               <select
                 id="med-cat"
                 value={medForm.category}
-                onChange={(e) => setMedForm({ ...medForm, category: e.target.value as MedicineCategory })}
+                onChange={(e) => {
+                  const val = e.target.value as MedicineCategory;
+                  setMedForm({ ...medForm, category: val });
+                  if (val !== 'Lainnya') setCustomCategory('');
+                }}
                 className={inputClass}
               >
                 {MEDICINE_CATEGORIES.map((c) => (
@@ -890,6 +907,22 @@ export function MedicineView({
               />
             </div>
           </div>
+
+          {medForm.category === 'Lainnya' && (
+            <div>
+              <FieldLabel label="Sebutkan Kategori Lainnya" required htmlFor="med-cat-custom" />
+              <input
+                id="med-cat-custom"
+                value={customCategory}
+                onChange={(e) => setCustomCategory(e.target.value)}
+                placeholder="Contoh: Vitamin & Suplemen, Obat Luar"
+                maxLength={60}
+                required
+                autoFocus
+                className={inputClass}
+              />
+            </div>
+          )}
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             {!editingMed && (

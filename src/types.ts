@@ -18,22 +18,10 @@ export type LetterType = 'masuk' | 'keluar';
 export type LetterUrgency = 'Biasa' | 'Penting' | 'Segera';
 export type LetterStatus = 'Diterima' | 'Diproses' | 'Diarsipkan' | 'Terkirim';
 
-export type InventoryCategory =
-  | 'Tandu & Evakuasi'
-  | 'Alat Medis'
-  | 'Perlengkapan Latihan'
-  | 'Administrasi'
-  | 'Lainnya';
+export type InventoryCategory = string;
 export type InventoryCondition = 'Baik' | 'Rusak Ringan' | 'Rusak Berat';
 
-export type MedicineCategory =
-  | 'Analgesik'
-  | 'Antiseptik'
-  | 'Perban & Kasa'
-  | 'Pencernaan'
-  | 'Pernapasan'
-  | 'Alat Habis Pakai'
-  | 'Lainnya';
+export type MedicineCategory = string;
 export type MedicineLogType = 'masuk' | 'keluar';
 
 export type MaterialCategory =
@@ -253,6 +241,16 @@ export interface AccessRequestDoc {
   status: 'pending' | 'approved' | 'rejected';
   createdAt?: Timestamp | null;
   updatedAt?: Timestamp | null;
+}
+
+export interface PresenceEntry {
+  uid: string;
+  displayName: string;
+  role: UserRole;
+  levelName: string;
+  photoUrl?: string;
+  online: boolean;
+  lastSeen?: Timestamp | null;
 }
 
 export const SECTION_PERMISSION_OPTIONS: { id: AppSection; label: string; adminOnly?: boolean }[] = [

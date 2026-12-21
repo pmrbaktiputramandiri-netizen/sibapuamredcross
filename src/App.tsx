@@ -26,8 +26,10 @@ import {
 import { db, formatReadableError, handleFirestoreError, OperationType } from './firebase';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { SettingsProvider, useSettings } from './context/SettingsContext';
+import { PresenceProvider, usePresence } from './context/PresenceContext';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { BrandMark, ToastStack, UnitLogo, type ToastMessage } from './components/UI';
+import { OnlineUsersButton, WelcomeBanner } from './components/OnlineUsersWidget';
 import { LoginScreen } from './components/LoginScreen';
 import { DashboardView } from './components/DashboardView';
 import { MembersView } from './components/MembersView';
@@ -156,9 +158,48 @@ function AppWorkspace() {
     signOut,
   } = useAuth();
   const { settings } = useSettings();
+  const { markOffline } = usePresence();
   const [section, setSection] = useState<AppSection>('dashboard');
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
+  const [welcomeDismissed, setWelcomeDismissed] = useState(false);
+
+  // Reset welcome banner whenever a different user signs in (or after logout)
+  useEffect(() => {
+    if (!user) {
+      setWelcomeDismissed(false);
+      return;
+    }
+    try {
+      const seen = window.sessionStorage.getItem(`pmr_welcomed_${user.uid}`);
+      setWelcomeDismissed(seen === '1');
+    } catch {
+      setWelcomeDismissed(false);
+    }
+  }, [user]);
+
+  const handleDismissWelcome = useCallback(() => {
+    setWelcomeDismissed(true);
+    if (user) {
+      try {
+        window.sessionStorage.setItem(`pmr_welcomed_${user.uid}`, '1');
+      } catch {
+        // ignore storage restrictions
+      }
+    }
+  }, [user]);
+
+  const handleSignOut = useCallback(async () => {
+    if (user) {
+      try {
+        window.sessionStorage.removeItem(`pmr_welcomed_${user.uid}`);
+      } catch {
+        // ignore
+      }
+    }
+    await markOffline();
+    await signOut();
+  }, [user, markOffline, signOut]);
 
   const [members, setMembers] = useState<Member[]>([]);
   const [sessions, setSessions] = useState<AttendanceSession[]>([]);
@@ -399,7 +440,7 @@ function AppWorkspace() {
             </button>
             <button
               type="button"
-              onClick={() => void signOut()}
+              onClick={() => void handleSignOut()}
               className="w-full px-4 py-2.5 text-sm font-medium text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg cursor-pointer"
             >
               Gunakan Akun Google Lain
@@ -419,7 +460,7 @@ function AppWorkspace() {
           email={user.email || ''}
           materials={materials}
           materialsLoading={loadingMap.materials}
-          onSignOut={() => void signOut()}
+          onSignOut={() => void handleSignOut()}
           onToast={pushToast}
         />
         <ToastStack toasts={toasts} onDismiss={dismissToast} />
@@ -512,7 +553,7 @@ function AppWorkspace() {
         </div>
         <button
           type="button"
-          onClick={() => void signOut()}
+          onClick={() => void handleSignOut()}
           className="w-full inline-flex items-center justify-center gap-2 px-3 py-2 text-xs font-medium text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg transition-colors cursor-pointer"
         >
           <LogOut className="w-3.5 h-3.5" />
@@ -561,14 +602,26 @@ function AppWorkspace() {
             </div>
           </div>
 
-          <div className="text-xs text-slate-500 hidden sm:block whitespace-nowrap shrink-0">
-            {section === 'dashboard'
-              ? `Gambaran umum ${settings.unitName}.`
-              : headerInfo.subtitle}
+          <div className="flex items-center gap-3 shrink-0">
+            <div className="text-xs text-slate-500 hidden xl:block whitespace-nowrap">
+              {section === 'dashboard'
+                ? `Gambaran umum ${settings.unitName}.`
+                : headerInfo.subtitle}
+            </div>
+            <OnlineUsersButton currentUid={user.uid} />
           </div>
         </header>
 
-        <main className="flex-1 px-4 sm:px-6 lg:px-8 py-6 max-w-[1360px] w-full mx-auto">
+        <main className="flex-1 px-4 sm:px-6 lg:px-8 py-6 max-w-[1360px] w-full mx-auto space-y-6">
+          {!welcomeDismissed && (
+            <WelcomeBanner
+              displayName={displayName}
+              levelName={levelName}
+              unitName={settings.unitName}
+              onDismiss={handleDismissWelcome}
+            />
+          )}
+
           {section === 'dashboard' && (
             <DashboardView
               members={members}
@@ -580,6 +633,7 @@ function AppWorkspace() {
               medicineLogs={medicineLogs}
               materials={materials}
               isAdmin={isAdmin}
+              currentUid={user.uid}
               alreadySeeded={alreadySeeded}
               seeding={seeding}
               onSeedDemo={() => void handleSeedDemo()}
@@ -696,7 +750,9 @@ export default function App() {
     <ErrorBoundary>
       <AuthProvider>
         <SettingsProvider>
-          <AppWorkspace />
+          <PresenceProvider>
+            <AppWorkspace />
+          </PresenceProvider>
         </SettingsProvider>
       </AuthProvider>
     </ErrorBoundary>

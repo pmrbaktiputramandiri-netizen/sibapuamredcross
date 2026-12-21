@@ -32,6 +32,8 @@ import {
 import { ConfirmDialog, FieldLabel, inputClass, Modal, TableSkeleton, UnitLogo } from './UI';
 import { MaterialsView } from './MaterialsView';
 import { useSettings } from '../context/SettingsContext';
+import { getTimeGreetingID } from '../context/PresenceContext';
+import { OnlineUsersButton } from './OnlineUsersWidget';
 
 interface AccessViewProps {
   uid: string;
@@ -1383,20 +1385,23 @@ export function PendingMemberPortal({
             {settings.unitName}
           </span>
         </div>
-        <button
-          type="button"
-          onClick={onSignOut}
-          className="inline-flex items-center gap-2 px-3.5 py-2 text-xs font-medium text-slate-700 border border-slate-200 hover:bg-slate-50 rounded-lg cursor-pointer whitespace-nowrap"
-        >
-          <LogOut className="w-3.5 h-3.5" />
-          Keluar
-        </button>
+        <div className="flex items-center gap-2.5 shrink-0">
+          <OnlineUsersButton currentUid={uid} />
+          <button
+            type="button"
+            onClick={onSignOut}
+            className="inline-flex items-center gap-2 px-3.5 py-2 text-xs font-medium text-slate-700 border border-slate-200 hover:bg-slate-50 rounded-lg cursor-pointer whitespace-nowrap"
+          >
+            <LogOut className="w-3.5 h-3.5" />
+            Keluar
+          </button>
+        </div>
       </header>
 
       <main className="max-w-5xl mx-auto px-4 sm:px-6 py-8 space-y-8">
         <div className="bg-white border border-slate-200 rounded-xl p-6">
           <h1 className="font-display text-xl font-semibold text-slate-900">
-            Halo, {displayName}
+            {getTimeGreetingID()}, selamat datang, {displayName}!
           </h1>
           <p className="text-sm text-slate-600 mt-1 max-w-2xl">
             Saat ini akun Anda terdaftar sebagai anggota umum sehingga Anda dapat membaca seluruh materi pelatihan yang dipublikasikan. Untuk masuk sebagai petugas atau admin sesuai level, silakan ajukan akses kepada Admin unit PMR.

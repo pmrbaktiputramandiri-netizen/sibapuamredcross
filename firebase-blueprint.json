@@ -230,7 +230,7 @@
         "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "code": { "type": "string", "minLength": 1, "maxLength": 40 },
         "name": { "type": "string", "minLength": 1, "maxLength": 140 },
-        "category": { "type": "string", "enum": ["Tandu & Evakuasi", "Alat Medis", "Perlengkapan Latihan", "Administrasi", "Lainnya"] },
+        "category": { "type": "string", "minLength": 1, "maxLength": 60 },
         "quantity": { "type": "integer" },
         "unit": { "type": "string", "minLength": 1, "maxLength": 30 },
         "condition": { "type": "string", "enum": ["Baik", "Rusak Ringan", "Rusak Berat"] },
@@ -252,7 +252,7 @@
         "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "code": { "type": "string", "minLength": 1, "maxLength": 40 },
         "name": { "type": "string", "minLength": 1, "maxLength": 140 },
-        "category": { "type": "string", "enum": ["Analgesik", "Antiseptik", "Perban & Kasa", "Pencernaan", "Pernapasan", "Alat Habis Pakai", "Lainnya"] },
+        "category": { "type": "string", "minLength": 1, "maxLength": 60 },
         "unit": { "type": "string", "minLength": 1, "maxLength": 30 },
         "stock": { "type": "integer" },
         "minStock": { "type": "integer" },
@@ -359,6 +359,21 @@
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["updatedBy", "updatedAt"]
+    },
+    "Presence": {
+      "title": "Presence",
+      "description": "Non-PII live online presence status for authenticated users.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "role": { "type": "string", "enum": ["member", "officer", "admin"] },
+        "levelName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "photoUrl": { "type": "string", "maxLength": 500 },
+        "online": { "type": "boolean" },
+        "lastSeen": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "role", "levelName", "online", "lastSeen"]
     }
   },
   "firestore": {
@@ -381,6 +396,7 @@
     "/materials/{materialId}": { "schema": "Material", "description": "PMR training materials." },
     "/meta/{docId}": { "schema": "MetaState", "description": "Unit setup sentinel document." },
     "/settings/public": { "schema": "PublicUnitSettings", "description": "Non-PII unit branding settings." },
-    "/settings/unit": { "schema": "PrivateUnitSettings", "description": "Unit address, contacts, and signatory officers." }
+    "/settings/unit": { "schema": "PrivateUnitSettings", "description": "Unit address, contacts, and signatory officers." },
+    "/presence/{uid}": { "schema": "Presence", "description": "Live online status for users currently signed in." }
   }
 }
