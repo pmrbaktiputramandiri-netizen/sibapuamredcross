@@ -243,6 +243,29 @@ export interface AccessRequestDoc {
   updatedAt?: Timestamp | null;
 }
 
+export interface UserProfileDoc {
+  uid: string;
+  displayName: string;
+  photoUrl?: string;
+  role: UserRole;
+  position?: string;
+  nia?: string;
+  className?: string;
+  tier?: '' | MemberTier;
+  bio?: string;
+  createdAt?: Timestamp | null;
+  updatedAt?: Timestamp | null;
+}
+
+export interface UserPrivateInfoDoc {
+  uid: string;
+  email: string;
+  phone?: string;
+  address?: string;
+  emergencyContact?: string;
+  updatedAt?: Timestamp | null;
+}
+
 export interface PresenceEntry {
   uid: string;
   displayName: string;
@@ -342,7 +365,8 @@ export type AppSection =
   | 'materials'
   | 'reports'
   | 'settings'
-  | 'access';
+  | 'access'
+  | 'profile';
 
 export const MEMBER_TIERS: MemberTier[] = ['Mula', 'Madya', 'Wira'];
 export const MEMBER_STATUSES: MemberStatus[] = ['Aktif', 'Non-Aktif', 'Alumni'];

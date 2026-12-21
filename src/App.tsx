@@ -19,6 +19,7 @@ import {
   Printer,
   Settings,
   ShieldCheck,
+  UserCircle,
   Users,
   Wallet,
   X,
@@ -42,6 +43,7 @@ import { MaterialsView } from './components/MaterialsView';
 import { ReportsView } from './components/ReportsView';
 import { SettingsView } from './components/SettingsView';
 import { AccessView, PendingMemberPortal } from './components/AccessView';
+import { ProfileAvatar, ProfileView } from './components/ProfileView';
 import { isAlreadySeeded, seedInitialPMRData } from './services/seedService';
 import type {
   AppSection,
@@ -91,6 +93,7 @@ const NAV_GROUPS: NavGroup[] = [
     label: 'Pelaporan & Akses',
     items: [
       { id: 'reports', label: 'Cetak Laporan', icon: Printer },
+      { id: 'profile', label: 'Profil Saya', icon: UserCircle },
       { id: 'settings', label: 'Pengaturan', icon: Settings },
       { id: 'access', label: 'Petugas & Akses', icon: ShieldCheck, adminOnly: true },
     ],
@@ -142,15 +145,21 @@ const SECTION_TITLES: Record<AppSection, { title: string; subtitle: string }> = 
     title: 'Petugas & Akses',
     subtitle: 'Kelola daftar petugas yang memiliki izin administrasi.',
   },
+  profile: {
+    title: 'Profil Saya',
+    subtitle: 'Kelola foto, nama tampilan, jabatan PMR, serta kontak pribadi Anda.',
+  },
 };
 
 function AppWorkspace() {
   const {
     user,
     authReady,
+    role,
     isAdmin,
     isOfficer,
     displayName,
+    photoUrl,
     levelName,
     canAccess,
     portalMismatch,
@@ -545,12 +554,22 @@ function AppWorkspace() {
       </nav>
 
       <div className="px-4 py-4 border-t border-slate-100">
-        <div className="mb-3 min-w-0">
-          <p className="text-sm font-medium text-slate-900 truncate">{displayName}</p>
-          <p className="text-xs text-slate-500 truncate">
-            {roleLabel}
-          </p>
-        </div>
+        <button
+          type="button"
+          onClick={() => navigate('profile')}
+          className={`w-full mb-3 flex items-center gap-2.5 p-2 -mx-2 rounded-lg text-left transition-colors cursor-pointer min-w-0 ${
+            section === 'profile'
+              ? 'bg-red-50'
+              : 'hover:bg-slate-100/80'
+          }`}
+          title="Buka Profil Saya"
+        >
+          <ProfileAvatar name={displayName} photoUrl={photoUrl} role={role} size={34} />
+          <div className="min-w-0 flex-1">
+            <p className="text-sm font-medium text-slate-900 truncate">{displayName}</p>
+            <p className="text-xs text-slate-500 truncate">{roleLabel}</p>
+          </div>
+        </button>
         <button
           type="button"
           onClick={() => void handleSignOut()}
@@ -728,6 +747,10 @@ function AppWorkspace() {
               defaultOfficerName={displayName}
               onToast={pushToast}
             />
+          )}
+
+          {section === 'profile' && (
+            <ProfileView onToast={pushToast} />
           )}
 
           {section === 'settings' && (

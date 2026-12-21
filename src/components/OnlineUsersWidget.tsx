@@ -1,7 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Users, X } from 'lucide-react';
 import { formatRelativeSeenID, getTimeGreetingID, usePresence } from '../context/PresenceContext';
+import { useAuth } from '../context/AuthContext';
 import type { PresenceEntry } from '../types';
+import { UserProfileModal, type ProfileModalTarget } from './ProfileView';
 
 function getInitials(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean);
@@ -46,7 +48,9 @@ function UserAvatar({ entry, size = 32 }: { entry: PresenceEntry; size?: number 
 
 export function OnlineUsersButton({ currentUid }: { currentUid: string }) {
   const { onlineUsers } = usePresence();
+  const { isOfficer } = useAuth();
   const [open, setOpen] = useState(false);
+  const [selectedUser, setSelectedUser] = useState<ProfileModalTarget | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -116,28 +120,48 @@ export function OnlineUsersButton({ currentUid }: { currentUid: string }) {
             ) : (
               onlineUsers.map((entry) => {
                 const isSelf = entry.uid === currentUid;
+                const canView = isOfficer || isSelf;
                 return (
-                  <li key={entry.uid} className="px-4 py-3 flex items-center gap-3">
-                    <div className="relative shrink-0">
-                      <UserAvatar entry={entry} size={34} />
-                      <span
-                        aria-hidden="true"
-                        className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-emerald-500 border-2 border-white"
-                      />
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <p className="text-xs font-medium text-slate-900 truncate">
-                        {entry.displayName}
-                        {isSelf && (
-                          <span className="ml-1.5 text-[10px] font-normal text-slate-500">
-                            (Anda)
-                          </span>
-                        )}
-                      </p>
-                      <p className="text-[11px] text-slate-500 truncate">
-                        {entry.levelName} · {formatRelativeSeenID(entry, nowMs)}
-                      </p>
-                    </div>
+                  <li key={entry.uid}>
+                    <button
+                      type="button"
+                      disabled={!canView}
+                      onClick={() => {
+                        if (!canView) return;
+                        setOpen(false);
+                        setSelectedUser({
+                          uid: entry.uid,
+                          fallbackName: entry.displayName,
+                          fallbackRole: entry.role,
+                          fallbackLevelName: entry.levelName,
+                          fallbackPhotoUrl: entry.photoUrl,
+                        });
+                      }}
+                      className={`w-full px-4 py-3 flex items-center gap-3 text-left transition-colors ${
+                        canView ? 'hover:bg-slate-50 cursor-pointer' : 'cursor-default'
+                      }`}
+                    >
+                      <div className="relative shrink-0">
+                        <UserAvatar entry={entry} size={34} />
+                        <span
+                          aria-hidden="true"
+                          className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-emerald-500 border-2 border-white"
+                        />
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <p className="text-xs font-medium text-slate-900 truncate">
+                          {entry.displayName}
+                          {isSelf && (
+                            <span className="ml-1.5 text-[10px] font-normal text-slate-500">
+                              (Anda)
+                            </span>
+                          )}
+                        </p>
+                        <p className="text-[11px] text-slate-500 truncate">
+                          {entry.levelName} · {formatRelativeSeenID(entry, nowMs)}
+                        </p>
+                      </div>
+                    </button>
                   </li>
                 );
               })
@@ -145,6 +169,8 @@ export function OnlineUsersButton({ currentUid }: { currentUid: string }) {
           </ul>
         </div>
       )}
+
+      <UserProfileModal target={selectedUser} onClose={() => setSelectedUser(null)} />
     </div>
   );
 }
@@ -197,6 +223,8 @@ export function WelcomeBanner({
 
 export function OnlineUsersStrip({ currentUid }: { currentUid: string }) {
   const { onlineUsers } = usePresence();
+  const { isOfficer } = useAuth();
+  const [selectedUser, setSelectedUser] = useState<ProfileModalTarget | null>(null);
   const nowMs = Date.now();
 
   return (
@@ -208,7 +236,7 @@ export function OnlineUsersStrip({ currentUid }: { currentUid: string }) {
             Pengguna Sedang Masuk ({onlineUsers.length})
           </h2>
         </div>
-        <span className="text-[11px] text-slate-500">Diperbarui otomatis</span>
+        <span className="text-[11px] text-slate-500">Klik nama untuk melihat profil</span>
       </div>
 
       {onlineUsers.length === 0 ? (
@@ -217,10 +245,25 @@ export function OnlineUsersStrip({ currentUid }: { currentUid: string }) {
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
           {onlineUsers.slice(0, 9).map((entry) => {
             const isSelf = entry.uid === currentUid;
+            const canView = isOfficer || isSelf;
             return (
-              <div
+              <button
                 key={entry.uid}
-                className="flex items-center gap-2.5 border border-slate-100 bg-slate-50/60 rounded-lg px-3 py-2 min-w-0"
+                type="button"
+                disabled={!canView}
+                onClick={() => {
+                  if (!canView) return;
+                  setSelectedUser({
+                    uid: entry.uid,
+                    fallbackName: entry.displayName,
+                    fallbackRole: entry.role,
+                    fallbackLevelName: entry.levelName,
+                    fallbackPhotoUrl: entry.photoUrl,
+                  });
+                }}
+                className={`flex items-center gap-2.5 border border-slate-100 bg-slate-50/60 rounded-lg px-3 py-2 min-w-0 text-left transition-colors ${
+                  canView ? 'hover:bg-slate-100/80 hover:border-slate-200 cursor-pointer' : 'cursor-default'
+                }`}
               >
                 <div className="relative shrink-0">
                   <UserAvatar entry={entry} size={30} />
@@ -242,11 +285,13 @@ export function OnlineUsersStrip({ currentUid }: { currentUid: string }) {
                     {entry.levelName} · {formatRelativeSeenID(entry, nowMs)}
                   </p>
                 </div>
-              </div>
+              </button>
             );
           })}
         </div>
       )}
+
+      <UserProfileModal target={selectedUser} onClose={() => setSelectedUser(null)} />
     </section>
   );
 }

@@ -34,8 +34,11 @@ import type {
   AccessLevel,
   AdminDoc,
   AppSection,
+  MemberTier,
   OfficerDoc,
   RoleInvite,
+  UserPrivateInfoDoc,
+  UserProfileDoc,
   UserRole,
 } from '../types';
 import {
@@ -88,6 +91,22 @@ function formatAuthErrorMessage(err: unknown): string {
   }
 }
 
+interface SaveProfilePublicInput {
+  displayName: string;
+  photoUrl: string;
+  position: string;
+  nia: string;
+  className: string;
+  tier: '' | MemberTier;
+  bio: string;
+}
+
+interface SaveProfilePrivateInput {
+  phone: string;
+  address: string;
+  emergencyContact: string;
+}
+
 interface AuthContextValue {
   user: User | null;
   authReady: boolean;
@@ -95,6 +114,9 @@ interface AuthContextValue {
   isAdmin: boolean;
   isOfficer: boolean;
   displayName: string;
+  photoUrl: string;
+  userProfile: UserProfileDoc | null;
+  userPrivateInfo: UserPrivateInfoDoc | null;
   levelId: string | null;
   levelName: string;
   assignedLevel: AccessLevel | null;
@@ -110,6 +132,10 @@ interface AuthContextValue {
   signInWithGoogleRedirect: (mode?: LoginMode) => Promise<void>;
   signOut: () => Promise<void>;
   refreshRole: () => Promise<void>;
+  saveUserProfile: (
+    pub: SaveProfilePublicInput,
+    priv: SaveProfilePrivateInput
+  ) => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -118,6 +144,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [authReady, setAuthReady] = useState(false);
   const [role, setRole] = useState<UserRole>('member');
+  const [userProfile, setUserProfile] = useState<UserProfileDoc | null>(null);
+  const [userPrivateInfo, setUserPrivateInfo] = useState<UserPrivateInfoDoc | null>(null);
   const [levelId, setLevelId] = useState<string | null>(null);
   const [fallbackLevelName, setFallbackLevelName] = useState<string>('');
   const [assignedLevel, setAssignedLevel] = useState<AccessLevel | null>(null);
@@ -224,9 +252,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
                   updatedAt: serverTimestamp(),
                 });
               } else {
+                const cur = existingUserSnap.data() as UserProfileDoc;
                 batch.update(userRef, {
-                  displayName: cleanName,
-                  photoUrl: cleanPhoto,
+                  displayName: cur.displayName || cleanName,
+                  photoUrl: cur.photoUrl ?? cleanPhoto,
                   role: inv.baseRole,
                   updatedAt: serverTimestamp(),
                 });
@@ -260,35 +289,49 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (!u.emailVerified) return;
 
     try {
-      if (!claimedInviteInBatch) {
-        const existing = await getDoc(userRef);
-        if (!existing.exists()) {
-          await setDoc(userRef, {
-            uid: u.uid,
-            displayName: cleanName,
-            photoUrl: cleanPhoto,
-            role: isBootstrapped ? 'admin' : 'member',
-            createdAt: serverTimestamp(),
-            updatedAt: serverTimestamp(),
-          });
-        } else {
-          const cur = existing.data();
-          if (cur.displayName !== cleanName || (cur.photoUrl || '') !== cleanPhoto) {
-            await updateDoc(userRef, {
-              displayName: cleanName,
-              photoUrl: cleanPhoto,
-              updatedAt: serverTimestamp(),
-            });
-          }
-        }
-      }
-
-      if (u.email) {
-        await setDoc(doc(db, 'users', u.uid, 'private', 'info'), {
+      const existing = await getDoc(userRef);
+      if (!claimedInviteInBatch && !existing.exists()) {
+        const newProfile: UserProfileDoc = {
           uid: u.uid,
-          email: clampStr(u.email, 160),
+          displayName: cleanName,
+          photoUrl: cleanPhoto,
+          role: isBootstrapped ? 'admin' : 'member',
+        };
+        await setDoc(userRef, {
+          ...newProfile,
+          createdAt: serverTimestamp(),
           updatedAt: serverTimestamp(),
         });
+        setUserProfile(newProfile);
+      } else if (existing.exists()) {
+        const cur = existing.data() as UserProfileDoc;
+        setUserProfile(cur);
+      }
+
+      const privRef = doc(db, 'users', u.uid, 'private', 'info');
+      const privSnap = await getDoc(privRef);
+      const emailStr = clampStr(u.email || '', 160);
+      if (!privSnap.exists() && emailStr) {
+        const newPriv: UserPrivateInfoDoc = {
+          uid: u.uid,
+          email: emailStr,
+        };
+        await setDoc(privRef, {
+          ...newPriv,
+          updatedAt: serverTimestamp(),
+        });
+        setUserPrivateInfo(newPriv);
+      } else if (privSnap.exists()) {
+        const curPriv = privSnap.data() as UserPrivateInfoDoc;
+        if (emailStr && curPriv.email !== emailStr) {
+          await updateDoc(privRef, {
+            email: emailStr,
+            updatedAt: serverTimestamp(),
+          });
+          setUserPrivateInfo({ ...curPriv, email: emailStr });
+        } else {
+          setUserPrivateInfo(curPriv);
+        }
       }
     } catch (error) {
       handleFirestoreError(error, OperationType.WRITE, `users/${u.uid}`);
@@ -335,6 +378,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         }
       } else {
         setRole('member');
+        setUserProfile(null);
+        setUserPrivateInfo(null);
         setLevelId(null);
         setFallbackLevelName('');
         setAssignedLevel(null);
@@ -391,27 +436,113 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }, [syncUserAndRole]);
 
+  const saveUserProfile = useCallback(
+    async (pub: SaveProfilePublicInput, priv: SaveProfilePrivateInput) => {
+      if (!user || !user.emailVerified) {
+        throw new Error('Anda harus masuk dengan akun Google terverifikasi.');
+      }
+      const cleanDisplayName = clampStr(pub.displayName, 120);
+      if (!cleanDisplayName) {
+        throw new Error('Nama tampilan wajib diisi.');
+      }
+      const cleanPhotoUrl =
+        pub.photoUrl.length <= 120000 ? pub.photoUrl : '';
+      const cleanPosition = clampStr(pub.position, 80);
+      const cleanNia = clampStr(pub.nia, 40);
+      const cleanClassName = clampStr(pub.className, 40);
+      const cleanTier: '' | MemberTier =
+        pub.tier === 'Mula' || pub.tier === 'Madya' || pub.tier === 'Wira'
+          ? pub.tier
+          : '';
+      const cleanBio = clampStr(pub.bio, 300);
+
+      const cleanEmail = clampStr(user.email || userPrivateInfo?.email || '', 160);
+      const cleanPhone = clampStr(priv.phone, 30);
+      const cleanAddress = clampStr(priv.address, 300);
+      const cleanEmergency = clampStr(priv.emergencyContact, 120);
+
+      const userRef = doc(db, 'users', user.uid);
+      const privRef = doc(db, 'users', user.uid, 'private', 'info');
+
+      try {
+        await updateDoc(userRef, {
+          displayName: cleanDisplayName,
+          photoUrl: cleanPhotoUrl,
+          position: cleanPosition,
+          nia: cleanNia,
+          className: cleanClassName,
+          tier: cleanTier,
+          bio: cleanBio,
+          updatedAt: serverTimestamp(),
+        });
+
+        const existingPriv = await getDoc(privRef);
+        if (existingPriv.exists()) {
+          await updateDoc(privRef, {
+            email: cleanEmail,
+            phone: cleanPhone,
+            address: cleanAddress,
+            emergencyContact: cleanEmergency,
+            updatedAt: serverTimestamp(),
+          });
+        } else {
+          await setDoc(privRef, {
+            uid: user.uid,
+            email: cleanEmail,
+            phone: cleanPhone,
+            address: cleanAddress,
+            emergencyContact: cleanEmergency,
+            updatedAt: serverTimestamp(),
+          });
+        }
+
+        setUserProfile((prev) => ({
+          uid: user.uid,
+          role: prev?.role || role,
+          createdAt: prev?.createdAt ?? null,
+          displayName: cleanDisplayName,
+          photoUrl: cleanPhotoUrl,
+          position: cleanPosition,
+          nia: cleanNia,
+          className: cleanClassName,
+          tier: cleanTier,
+          bio: cleanBio,
+        }));
+        setUserPrivateInfo({
+          uid: user.uid,
+          email: cleanEmail,
+          phone: cleanPhone,
+          address: cleanAddress,
+          emergencyContact: cleanEmergency,
+        });
+      } catch (error) {
+        handleFirestoreError(error, OperationType.WRITE, `users/${user.uid}`);
+      }
+    },
+    [user, userPrivateInfo?.email, role]
+  );
+
   const allowedSections = useMemo<AppSection[]>(() => {
     if (role === 'admin') {
       if (assignedLevel && assignedLevel.permissions?.length > 0) {
         const set = new Set<AppSection>([...assignedLevel.permissions, 'dashboard', 'access']);
-        return ALL_APP_SECTIONS.filter((s) => set.has(s));
+        return [...ALL_APP_SECTIONS.filter((s) => set.has(s)), 'profile'];
       }
-      return ALL_APP_SECTIONS;
+      return [...ALL_APP_SECTIONS, 'profile'];
     }
     if (role === 'officer') {
       if (assignedLevel && assignedLevel.permissions?.length > 0) {
         const set = new Set<AppSection>(assignedLevel.permissions.filter((p) => p !== 'access'));
         set.add('dashboard');
-        return DEFAULT_OFFICER_PERMISSIONS.filter((s) => set.has(s));
+        return [...DEFAULT_OFFICER_PERMISSIONS.filter((s) => set.has(s)), 'profile'];
       }
-      return DEFAULT_OFFICER_PERMISSIONS;
+      return [...DEFAULT_OFFICER_PERMISSIONS, 'profile'];
     }
-    return ['materials'];
+    return ['materials', 'profile'];
   }, [role, assignedLevel]);
 
   const canAccess = useCallback(
-    (section: AppSection) => allowedSections.includes(section),
+    (section: AppSection) => section === 'profile' || allowedSections.includes(section),
     [allowedSections]
   );
 
@@ -420,13 +551,27 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     fallbackLevelName ||
     (role === 'admin' ? 'Admin Unit' : role === 'officer' ? 'Petugas PMR' : 'Anggota');
 
+  const resolvedDisplayName =
+    userProfile?.displayName ||
+    user?.displayName ||
+    user?.email?.split('@')[0] ||
+    'Petugas PMR';
+
+  const resolvedPhotoUrl =
+    userProfile !== null && userProfile.photoUrl !== undefined
+      ? userProfile.photoUrl
+      : user?.photoURL || '';
+
   const value: AuthContextValue = {
     user,
     authReady,
     role,
     isAdmin: role === 'admin',
     isOfficer: role === 'admin' || role === 'officer',
-    displayName: user?.displayName || user?.email?.split('@')[0] || 'Petugas PMR',
+    displayName: resolvedDisplayName,
+    photoUrl: resolvedPhotoUrl,
+    userProfile,
+    userPrivateInfo,
     levelId,
     levelName,
     assignedLevel,
@@ -442,6 +587,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     signInWithGoogleRedirect,
     signOut,
     refreshRole,
+    saveUserProfile,
   };
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

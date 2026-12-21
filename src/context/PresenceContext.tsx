@@ -45,10 +45,13 @@ export function formatRelativeSeenID(entry: PresenceEntry, nowMs: number): strin
 }
 
 export function PresenceProvider({ children }: { children: React.ReactNode }) {
-  const { user, authReady, role, displayName, levelName } = useAuth();
+  const { user, authReady, role, displayName, photoUrl, levelName } = useAuth();
   const [rawEntries, setRawEntries] = useState<PresenceEntry[]>([]);
   const [nowTick, setNowTick] = useState(() => Date.now());
   const lastWriteRef = useRef<number>(0);
+
+  const presencePhoto =
+    photoUrl && photoUrl.length <= 500 && /^https?:\/\//i.test(photoUrl) ? photoUrl : '';
 
   const writePresence = useCallback(
     async (online: boolean, force = false) => {
@@ -64,7 +67,7 @@ export function PresenceProvider({ children }: { children: React.ReactNode }) {
           displayName: clampStr(displayName || 'Pengguna PMR', 120),
           role,
           levelName: clampStr(levelName || 'Anggota', 80),
-          photoUrl: clampStr(user.photoURL || '', 500),
+          photoUrl: presencePhoto,
           online,
           lastSeen: serverTimestamp(),
         });
@@ -72,7 +75,7 @@ export function PresenceProvider({ children }: { children: React.ReactNode }) {
         console.warn('Presence update notice:', err);
       }
     },
-    [user, role, displayName, levelName]
+    [user, role, displayName, levelName, presencePhoto]
   );
 
   const markOffline = useCallback(async () => {

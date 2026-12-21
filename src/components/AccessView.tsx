@@ -12,7 +12,7 @@ import {
   updateDoc,
   writeBatch,
 } from 'firebase/firestore';
-import { Check, Layers, LogOut, Pencil, Plus, Trash2, UserPlus, X } from 'lucide-react';
+import { Check, Layers, LogOut, Pencil, Plus, Trash2, UserCircle, UserPlus, X } from 'lucide-react';
 import { BOOTSTRAPPED_ADMIN_EMAIL, db, handleFirestoreError, OperationType } from '../firebase';
 import type {
   AccessLevel,
@@ -32,8 +32,15 @@ import {
 import { ConfirmDialog, FieldLabel, inputClass, Modal, TableSkeleton, UnitLogo } from './UI';
 import { MaterialsView } from './MaterialsView';
 import { useSettings } from '../context/SettingsContext';
+import { useAuth } from '../context/AuthContext';
 import { getTimeGreetingID } from '../context/PresenceContext';
 import { OnlineUsersButton } from './OnlineUsersWidget';
+import {
+  ProfileAvatar,
+  ProfileView,
+  UserProfileModal,
+  type ProfileModalTarget,
+} from './ProfileView';
 
 interface AccessViewProps {
   uid: string;
@@ -131,6 +138,7 @@ export function AccessView({ uid, onToast }: AccessViewProps) {
   const [revokeAdminTarget, setRevokeAdminTarget] = useState<AdminDoc | null>(null);
   const [deleteLevelTarget, setDeleteLevelTarget] = useState<AccessLevel | null>(null);
   const [deleteInviteTarget, setDeleteInviteTarget] = useState<RoleInvite | null>(null);
+  const [profileTarget, setProfileTarget] = useState<ProfileModalTarget | null>(null);
 
   const safeLog = (error: unknown, op: OperationType, path: string) => {
     try {
@@ -890,6 +898,22 @@ export function AccessView({ uid, onToast }: AccessViewProps) {
                       <td className="px-5 py-3 text-right whitespace-nowrap space-x-1">
                         <button
                           type="button"
+                          onClick={() =>
+                            setProfileTarget({
+                              uid: adm.uid,
+                              fallbackName: adm.name,
+                              fallbackEmail: adm.email,
+                              fallbackRole: 'admin',
+                              fallbackLevelName: adm.levelName || 'Admin',
+                            })
+                          }
+                          className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100 rounded-md cursor-pointer"
+                        >
+                          <UserCircle className="w-3.5 h-3.5" />
+                          Profil
+                        </button>
+                        <button
+                          type="button"
                           onClick={() => openEditMemberLevel({ kind: 'admin', data: adm })}
                           className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100 rounded-md cursor-pointer"
                         >
@@ -947,6 +971,22 @@ export function AccessView({ uid, onToast }: AccessViewProps) {
                         </td>
                         <td className="px-4 py-3 text-xs text-slate-600">{off.division}</td>
                         <td className="px-5 py-3 text-right whitespace-nowrap space-x-1">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setProfileTarget({
+                                uid: off.uid,
+                                fallbackName: off.name,
+                                fallbackEmail: off.email,
+                                fallbackRole: 'officer',
+                                fallbackLevelName: off.levelName || off.division,
+                              })
+                            }
+                            className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100 rounded-md cursor-pointer"
+                          >
+                            <UserCircle className="w-3.5 h-3.5" />
+                            Profil
+                          </button>
                           <button
                             type="button"
                             onClick={() => openEditMemberLevel({ kind: 'officer', data: off })}
@@ -1307,6 +1347,7 @@ export function AccessView({ uid, onToast }: AccessViewProps) {
         onCancel={() => setDeleteInviteTarget(null)}
         onConfirm={() => void handleDeleteInvite()}
       />
+      <UserProfileModal target={profileTarget} onClose={() => setProfileTarget(null)} />
     </div>
   );
 }
@@ -1331,9 +1372,11 @@ export function PendingMemberPortal({
   onToast,
 }: PendingPortalProps) {
   const { settings } = useSettings();
+  const { photoUrl, role } = useAuth();
   const [reqDoc, setReqDoc] = useState<AccessRequestDoc | null>(null);
   const [note, setNote] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [profileOpen, setProfileOpen] = useState(false);
 
   useEffect(() => {
     const load = async () => {
@@ -1387,6 +1430,14 @@ export function PendingMemberPortal({
         </div>
         <div className="flex items-center gap-2.5 shrink-0">
           <OnlineUsersButton currentUid={uid} />
+          <button
+            type="button"
+            onClick={() => setProfileOpen(true)}
+            className="inline-flex items-center gap-2 px-2.5 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg cursor-pointer whitespace-nowrap"
+          >
+            <ProfileAvatar name={displayName} photoUrl={photoUrl} role={role} size={22} />
+            <span className="hidden sm:inline">Profil Saya</span>
+          </button>
           <button
             type="button"
             onClick={onSignOut}
@@ -1452,6 +1503,15 @@ export function PendingMemberPortal({
           onToast={onToast}
         />
       </main>
+
+      <Modal
+        open={profileOpen}
+        title="Profil Saya"
+        onClose={() => setProfileOpen(false)}
+        maxWidth="max-w-2xl"
+      >
+        <ProfileView onToast={onToast} compact />
+      </Modal>
     </div>
   );
 }
