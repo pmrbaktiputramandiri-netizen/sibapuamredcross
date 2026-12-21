@@ -1,0 +1,341 @@
+{
+  "entities": {
+    "AdminRole": {
+      "title": "AdminRole",
+      "description": "Marker document for administrator privileges.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "minLength": 3, "maxLength": 160 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "name", "createdAt"]
+    },
+    "OfficerRole": {
+      "title": "OfficerRole",
+      "description": "Marker document granting officer access to PMR records.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "minLength": 3, "maxLength": 160 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "division": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "addedBy": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "name", "division", "addedBy", "createdAt"]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Non-PII public profile for an authenticated user.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "photoUrl": { "type": "string", "maxLength": 500 },
+        "role": { "type": "string", "enum": ["member", "officer", "admin"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "role", "createdAt", "updatedAt"]
+    },
+    "UserPrivateInfo": {
+      "title": "UserPrivateInfo",
+      "description": "Isolated PII document storing a user's email.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "minLength": 3, "maxLength": 160 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "updatedAt"]
+    },
+    "AccessRequest": {
+      "title": "AccessRequest",
+      "description": "Request from a signed-in member for officer access.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "email": { "type": "string", "minLength": 3, "maxLength": 160 },
+        "note": { "type": "string", "maxLength": 300 },
+        "status": { "type": "string", "enum": ["pending", "approved", "rejected"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "email", "status", "createdAt", "updatedAt"]
+    },
+    "Member": {
+      "title": "Member",
+      "description": "PMR member record (non-PII).",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "nia": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "fullName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "className": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "tier": { "type": "string", "enum": ["Mula", "Madya", "Wira"] },
+        "role": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "generation": { "type": "string", "minLength": 1, "maxLength": 20 },
+        "status": { "type": "string", "enum": ["Aktif", "Non-Aktif", "Alumni"] },
+        "notes": { "type": "string", "maxLength": 500 },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "nia", "fullName", "className", "tier", "role", "generation", "status", "ownerId", "createdAt", "updatedAt"]
+    },
+    "MemberContact": {
+      "title": "MemberContact",
+      "description": "Isolated PII contact information for a PMR member.",
+      "type": "object",
+      "properties": {
+        "memberId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "phone": { "type": "string", "maxLength": 30 },
+        "address": { "type": "string", "maxLength": 300 },
+        "emergencyContact": { "type": "string", "maxLength": 120 },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["memberId", "ownerId", "updatedAt"]
+    },
+    "AttendanceSession": {
+      "title": "AttendanceSession",
+      "description": "Training or duty session for attendance tracking.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "date": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+        "type": { "type": "string", "enum": ["Latihan Rutin", "Piket UKS", "Bakti Sosial", "Rapat", "Diklat"] },
+        "location": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "notes": { "type": "string", "maxLength": 500 },
+        "officerName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "totalPresent": { "type": "integer" },
+        "totalExcused": { "type": "integer" },
+        "totalSick": { "type": "integer" },
+        "totalAbsent": { "type": "integer" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "title", "date", "type", "location", "officerName", "totalPresent", "totalExcused", "totalSick", "totalAbsent", "ownerId", "createdAt", "updatedAt"]
+    },
+    "AttendanceRecord": {
+      "title": "AttendanceRecord",
+      "description": "Single member attendance entry inside a session subcollection.",
+      "type": "object",
+      "properties": {
+        "memberId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "memberName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "nia": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "className": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "status": { "type": "string", "enum": ["Hadir", "Izin", "Sakit", "Alpha"] },
+        "note": { "type": "string", "maxLength": 200 },
+        "officerName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["memberId", "memberName", "nia", "className", "status", "officerName", "ownerId", "updatedAt"]
+    },
+    "FinanceTransaction": {
+      "title": "FinanceTransaction",
+      "description": "Cash income or expense entry.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "date": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+        "type": { "type": "string", "enum": ["pemasukan", "pengeluaran"] },
+        "category": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "amount": { "type": "integer" },
+        "description": { "type": "string", "minLength": 1, "maxLength": 300 },
+        "receiptRef": { "type": "string", "maxLength": 80 },
+        "officerName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "date", "type", "category", "amount", "description", "officerName", "ownerId", "createdAt", "updatedAt"]
+    },
+    "Letter": {
+      "title": "Letter",
+      "description": "Incoming or outgoing official correspondence record.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "type": { "type": "string", "enum": ["masuk", "keluar"] },
+        "letterNumber": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "date": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+        "counterparty": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "subject": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "urgency": { "type": "string", "enum": ["Biasa", "Penting", "Segera"] },
+        "summary": { "type": "string", "maxLength": 800 },
+        "status": { "type": "string", "enum": ["Diterima", "Diproses", "Diarsipkan", "Terkirim"] },
+        "archiveUrl": { "type": "string", "maxLength": 500 },
+        "officerName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "type", "letterNumber", "date", "counterparty", "subject", "urgency", "status", "officerName", "ownerId", "createdAt", "updatedAt"]
+    },
+    "InventoryItem": {
+      "title": "InventoryItem",
+      "description": "PMR/UKS equipment and supplies inventory.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "code": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "category": { "type": "string", "enum": ["Tandu & Evakuasi", "Alat Medis", "Perlengkapan Latihan", "Administrasi", "Lainnya"] },
+        "quantity": { "type": "integer" },
+        "unit": { "type": "string", "minLength": 1, "maxLength": 30 },
+        "condition": { "type": "string", "enum": ["Baik", "Rusak Ringan", "Rusak Berat"] },
+        "location": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "acquiredDate": { "type": "string", "maxLength": 10 },
+        "notes": { "type": "string", "maxLength": 400 },
+        "officerName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "code", "name", "category", "quantity", "unit", "condition", "location", "officerName", "ownerId", "createdAt", "updatedAt"]
+    },
+    "Medicine": {
+      "title": "Medicine",
+      "description": "Medicine master stock item.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "code": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "category": { "type": "string", "enum": ["Analgesik", "Antiseptik", "Perban & Kasa", "Pencernaan", "Pernapasan", "Alat Habis Pakai", "Lainnya"] },
+        "unit": { "type": "string", "minLength": 1, "maxLength": 30 },
+        "stock": { "type": "integer" },
+        "minStock": { "type": "integer" },
+        "expiryDate": { "type": "string", "maxLength": 10 },
+        "location": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "notes": { "type": "string", "maxLength": 400 },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "code", "name", "category", "unit", "stock", "minStock", "location", "ownerId", "createdAt", "updatedAt"]
+    },
+    "MedicineLog": {
+      "title": "MedicineLog",
+      "description": "Immutable-after-create audit log of medicine stock incoming/outgoing with officer recorded.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "medicineId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "medicineName": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "type": { "type": "string", "enum": ["masuk", "keluar"] },
+        "quantity": { "type": "integer" },
+        "unit": { "type": "string", "minLength": 1, "maxLength": 30 },
+        "previousStock": { "type": "integer" },
+        "newStock": { "type": "integer" },
+        "date": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+        "reason": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "recipient": { "type": "string", "maxLength": 120 },
+        "officerName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "officerMemberId": { "type": "string", "maxLength": 128 },
+        "notes": { "type": "string", "maxLength": 400 },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "medicineId", "medicineName", "type", "quantity", "unit", "previousStock", "newStock", "date", "reason", "officerName", "ownerId", "createdAt"]
+    },
+    "Material": {
+      "title": "Material",
+      "description": "PMR training module and learning handbook content.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "category": { "type": "string", "enum": ["Gerakan Kepalangmerahan", "Pertolongan Pertama", "Perawatan Keluarga", "Kesehatan Remaja", "Donor Darah", "Kesiapsiagaan Bencana", "Kepemimpinan"] },
+        "tier": { "type": "string", "enum": ["Semua", "Mula", "Madya", "Wira"] },
+        "summary": { "type": "string", "minLength": 1, "maxLength": 400 },
+        "content": { "type": "string", "minLength": 1, "maxLength": 12000 },
+        "referenceUrl": { "type": "string", "maxLength": 500 },
+        "authorName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "isPublished": { "type": "boolean" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "title", "category", "tier", "summary", "content", "authorName", "isPublished", "ownerId", "createdAt", "updatedAt"]
+    },
+    "MetaState": {
+      "title": "MetaState",
+      "description": "Unit setup metadata sentinel.",
+      "type": "object",
+      "properties": {
+        "seeded": { "type": "boolean" },
+        "seededBy": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["seeded", "seededBy", "updatedAt"]
+    },
+    "PublicUnitSettings": {
+      "title": "PublicUnitSettings",
+      "description": "Public branding settings for the PMR unit (non-PII).",
+      "type": "object",
+      "properties": {
+        "unitName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "schoolName": { "type": "string", "maxLength": 140 },
+        "tagline": { "type": "string", "maxLength": 200 },
+        "tier": { "type": "string", "enum": ["Mula", "Madya", "Wira"] },
+        "logoUrl": { "type": "string", "maxLength": 120000 },
+        "academicYear": { "type": "string", "maxLength": 30 },
+        "footerNote": { "type": "string", "maxLength": 200 },
+        "updatedBy": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["unitName", "tier", "updatedBy", "updatedAt"]
+    },
+    "PrivateUnitSettings": {
+      "title": "PrivateUnitSettings",
+      "description": "Organizational contact, address, and signatory officer names.",
+      "type": "object",
+      "properties": {
+        "address": { "type": "string", "maxLength": 300 },
+        "city": { "type": "string", "maxLength": 80 },
+        "phone": { "type": "string", "maxLength": 40 },
+        "email": { "type": "string", "maxLength": 160 },
+        "letterCodePrefix": { "type": "string", "maxLength": 40 },
+        "pembinaName": { "type": "string", "maxLength": 120 },
+        "pembinaNip": { "type": "string", "maxLength": 60 },
+        "headName": { "type": "string", "maxLength": 120 },
+        "secretaryName": { "type": "string", "maxLength": 120 },
+        "treasurerName": { "type": "string", "maxLength": 120 },
+        "uksCoordinatorName": { "type": "string", "maxLength": 120 },
+        "trainingCoordinatorName": { "type": "string", "maxLength": 120 },
+        "updatedBy": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["updatedBy", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/admins/{uid}": { "schema": "AdminRole", "description": "Authorized admin role markers." },
+    "/officers/{uid}": { "schema": "OfficerRole", "description": "Authorized officer role markers." },
+    "/users/{uid}": { "schema": "UserProfile", "description": "User non-PII profile." },
+    "/users/{uid}/private/{infoId}": { "schema": "UserPrivateInfo", "description": "User private email info." },
+    "/access_requests/{uid}": { "schema": "AccessRequest", "description": "Member requests for officer privileges." },
+    "/members/{memberId}": { "schema": "Member", "description": "PMR member directory." },
+    "/member_contacts/{memberId}": { "schema": "MemberContact", "description": "Protected member contact PII." },
+    "/attendance_sessions/{sessionId}": { "schema": "AttendanceSession", "description": "Attendance sessions and totals." },
+    "/attendance_sessions/{sessionId}/records/{memberId}": { "schema": "AttendanceRecord", "description": "Per-member attendance records." },
+    "/finance_transactions/{txId}": { "schema": "FinanceTransaction", "description": "Cash income and expense records." },
+    "/letters/{letterId}": { "schema": "Letter", "description": "Incoming and outgoing letters." },
+    "/inventory_items/{itemId}": { "schema": "InventoryItem", "description": "PMR/UKS inventory items." },
+    "/medicines/{medicineId}": { "schema": "Medicine", "description": "Medicine stock master items." },
+    "/medicine_logs/{logId}": { "schema": "MedicineLog", "description": "Medicine stock in/out audit logs with officer." },
+    "/materials/{materialId}": { "schema": "Material", "description": "PMR training materials." },
+    "/meta/{docId}": { "schema": "MetaState", "description": "Unit setup sentinel document." },
+    "/settings/public": { "schema": "PublicUnitSettings", "description": "Non-PII unit branding settings." },
+    "/settings/unit": { "schema": "PrivateUnitSettings", "description": "Unit address, contacts, and signatory officers." }
+  }
+}

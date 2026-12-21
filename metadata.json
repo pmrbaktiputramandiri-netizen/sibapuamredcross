@@ -1,0 +1,6 @@
+{
+  "name": "PMR Bakti Putra Mandiri",
+  "description": "Sistem administrasi terpadu Palang Merah Remaja: data anggota, absensi, keuangan, persuratan, inventaris barang, materi pelatihan, dan stok obat dengan catatan petugas.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
