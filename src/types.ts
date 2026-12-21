@@ -197,13 +197,52 @@ export interface Material {
   updatedAt?: Timestamp | null;
 }
 
+export interface AdminDoc {
+  uid: string;
+  email: string;
+  name: string;
+  levelId?: string;
+  levelName?: string;
+  inviteId?: string;
+  createdAt?: Timestamp | null;
+}
+
 export interface OfficerDoc {
   uid: string;
   email: string;
   name: string;
   division: string;
+  levelId?: string;
+  levelName?: string;
+  inviteId?: string;
   addedBy: string;
   createdAt?: Timestamp | null;
+}
+
+export interface AccessLevel {
+  id: string;
+  name: string;
+  baseRole: 'officer' | 'admin';
+  description?: string;
+  permissions: AppSection[];
+  createdBy: string;
+  createdAt?: Timestamp | null;
+  updatedAt?: Timestamp | null;
+}
+
+export interface RoleInvite {
+  id: string;
+  email: string;
+  name: string;
+  baseRole: 'officer' | 'admin';
+  levelId?: string;
+  levelName?: string;
+  division: string;
+  status: 'pending' | 'claimed';
+  claimedBy?: string;
+  createdBy: string;
+  createdAt?: Timestamp | null;
+  updatedAt?: Timestamp | null;
 }
 
 export interface AccessRequestDoc {
@@ -215,6 +254,38 @@ export interface AccessRequestDoc {
   createdAt?: Timestamp | null;
   updatedAt?: Timestamp | null;
 }
+
+export const SECTION_PERMISSION_OPTIONS: { id: AppSection; label: string; adminOnly?: boolean }[] = [
+  { id: 'dashboard', label: 'Ringkasan' },
+  { id: 'members', label: 'Data Anggota' },
+  { id: 'attendance', label: 'Absensi' },
+  { id: 'finance', label: 'Keuangan' },
+  { id: 'letters', label: 'Persuratan' },
+  { id: 'inventory', label: 'Inventaris Barang' },
+  { id: 'medicines', label: 'Stok Obat' },
+  { id: 'materials', label: 'Materi PMR' },
+  { id: 'reports', label: 'Cetak Laporan' },
+  { id: 'settings', label: 'Pengaturan' },
+  { id: 'access', label: 'Petugas & Akses', adminOnly: true },
+];
+
+export const DEFAULT_OFFICER_PERMISSIONS: AppSection[] = [
+  'dashboard',
+  'members',
+  'attendance',
+  'finance',
+  'letters',
+  'inventory',
+  'medicines',
+  'materials',
+  'reports',
+  'settings',
+];
+
+export const ALL_APP_SECTIONS: AppSection[] = [
+  ...DEFAULT_OFFICER_PERMISSIONS,
+  'access',
+];
 
 export interface UnitSettings {
   unitName: string;
@@ -328,6 +399,7 @@ export const MATERIAL_CATEGORIES: MaterialCategory[] = [
 ];
 
 export const HERO_BANNER_SRC = '/src/assets/images/hero_pmr_banner_1797821622862.jpg';
+export const PMR_STUDENTS_HERO_SRC = '/src/assets/images/pmr_wira_topi_kuning_1797825554524.jpg';
 export const FIRSTAID_KIT_SRC = '/src/assets/images/pmr_firstaid_kit_1797821621282.jpg';
 export const TRAINING_GUIDE_SRC = '/src/assets/images/pmr_training_guide_1797821621841.jpg';
 

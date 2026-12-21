@@ -40,6 +40,60 @@
   }
 }
 
+@keyframes pmrBreathe {
+  0%, 100% {
+    transform: scale(1) translateY(0);
+  }
+  50% {
+    transform: scale(1.035) translateY(-4px);
+  }
+}
+
+@keyframes pmrFloat {
+  0%, 100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-7px);
+  }
+}
+
+@keyframes pmrFloatAlt {
+  0%, 100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(6px);
+  }
+}
+
+@keyframes pmrFadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-pmr-breathe {
+  animation: pmrBreathe 10s ease-in-out infinite;
+}
+
+.animate-pmr-float {
+  animation: pmrFloat 5.2s ease-in-out infinite;
+}
+
+.animate-pmr-float-alt {
+  animation: pmrFloatAlt 6.4s ease-in-out infinite;
+}
+
+.animate-pmr-fade-up {
+  animation: pmrFadeUp 0.65s ease-out both;
+}
+
 @media print {
   @page {
     margin: 14mm 12mm;

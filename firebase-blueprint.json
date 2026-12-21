@@ -8,6 +8,9 @@
         "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "email": { "type": "string", "minLength": 3, "maxLength": 160 },
         "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "levelId": { "type": "string", "maxLength": 128 },
+        "levelName": { "type": "string", "maxLength": 80 },
+        "inviteId": { "type": "string", "maxLength": 128 },
         "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["uid", "email", "name", "createdAt"]
@@ -21,10 +24,49 @@
         "email": { "type": "string", "minLength": 3, "maxLength": 160 },
         "name": { "type": "string", "minLength": 1, "maxLength": 120 },
         "division": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "levelId": { "type": "string", "maxLength": 128 },
+        "levelName": { "type": "string", "maxLength": 80 },
+        "inviteId": { "type": "string", "maxLength": 128 },
         "addedBy": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["uid", "email", "name", "division", "addedBy", "createdAt"]
+    },
+    "AccessLevel": {
+      "title": "AccessLevel",
+      "description": "Custom role level created by admin defining base role and allowed menu permissions.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "baseRole": { "type": "string", "enum": ["officer", "admin"] },
+        "description": { "type": "string", "maxLength": 240 },
+        "permissions": { "type": "array" },
+        "createdBy": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "name", "baseRole", "permissions", "createdBy", "createdAt", "updatedAt"]
+    },
+    "RoleInvite": {
+      "title": "RoleInvite",
+      "description": "Pre-assigned admin/officer role invite created by admin for a specific Google email.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "minLength": 3, "maxLength": 160 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "baseRole": { "type": "string", "enum": ["officer", "admin"] },
+        "levelId": { "type": "string", "maxLength": 128 },
+        "levelName": { "type": "string", "maxLength": 80 },
+        "division": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "status": { "type": "string", "enum": ["pending", "claimed"] },
+        "claimedBy": { "type": "string", "maxLength": 128 },
+        "createdBy": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "email", "name", "baseRole", "division", "status", "createdBy", "createdAt", "updatedAt"]
     },
     "UserProfile": {
       "title": "UserProfile",
@@ -321,6 +363,8 @@
   "firestore": {
     "/admins/{uid}": { "schema": "AdminRole", "description": "Authorized admin role markers." },
     "/officers/{uid}": { "schema": "OfficerRole", "description": "Authorized officer role markers." },
+    "/access_levels/{levelId}": { "schema": "AccessLevel", "description": "Admin-defined access levels and permissions." },
+    "/role_invites/{inviteId}": { "schema": "RoleInvite", "description": "Email-based role invites created by admin." },
     "/users/{uid}": { "schema": "UserProfile", "description": "User non-PII profile." },
     "/users/{uid}/private/{infoId}": { "schema": "UserPrivateInfo", "description": "User private email info." },
     "/access_requests/{uid}": { "schema": "AccessRequest", "description": "Member requests for officer privileges." },

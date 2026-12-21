@@ -69,22 +69,77 @@ service cloud.firestore {
     // ---------------------------------------------------------
     function isValidAdminRole(data) {
       return data.keys().hasAll(['uid', 'email', 'name', 'createdAt']) &&
-        data.keys().hasOnly(['uid', 'email', 'name', 'createdAt']) &&
+        data.keys().hasOnly(['uid', 'email', 'name', 'levelId', 'levelName', 'inviteId', 'createdAt']) &&
         isValidId(data.uid) &&
         data.email is string && data.email.size() >= 3 && data.email.size() <= 160 &&
         data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+        isOptionalString(data, 'levelId', 128) &&
+        isOptionalString(data, 'levelName', 80) &&
+        isOptionalString(data, 'inviteId', 128) &&
         data.createdAt is timestamp;
     }
 
     function isValidOfficerRole(data) {
       return data.keys().hasAll(['uid', 'email', 'name', 'division', 'addedBy', 'createdAt']) &&
-        data.keys().hasOnly(['uid', 'email', 'name', 'division', 'addedBy', 'createdAt']) &&
+        data.keys().hasOnly(['uid', 'email', 'name', 'division', 'levelId', 'levelName', 'inviteId', 'addedBy', 'createdAt']) &&
         isValidId(data.uid) &&
         data.email is string && data.email.size() >= 3 && data.email.size() <= 160 &&
         data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
         data.division is string && data.division.size() >= 1 && data.division.size() <= 80 &&
+        isOptionalString(data, 'levelId', 128) &&
+        isOptionalString(data, 'levelName', 80) &&
+        isOptionalString(data, 'inviteId', 128) &&
         isValidId(data.addedBy) &&
         data.createdAt is timestamp;
+    }
+
+    function isValidAccessLevel(data) {
+      return data.keys().hasAll(['id', 'name', 'baseRole', 'permissions', 'createdBy', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'name', 'baseRole', 'description', 'permissions', 'createdBy', 'createdAt', 'updatedAt']) &&
+        isValidId(data.id) &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 80 &&
+        data.baseRole in ['officer', 'admin'] &&
+        isOptionalString(data, 'description', 240) &&
+        data.permissions is list &&
+        data.permissions.size() >= 1 &&
+        data.permissions.size() <= 11 &&
+        data.permissions.hasOnly(['dashboard', 'members', 'attendance', 'finance', 'letters', 'inventory', 'medicines', 'materials', 'reports', 'settings', 'access']) &&
+        isValidId(data.createdBy) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidRoleInvite(data) {
+      return data.keys().hasAll(['id', 'email', 'name', 'baseRole', 'division', 'status', 'createdBy', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'email', 'name', 'baseRole', 'levelId', 'levelName', 'division', 'status', 'claimedBy', 'createdBy', 'createdAt', 'updatedAt']) &&
+        isValidId(data.id) &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 160 &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+        data.baseRole in ['officer', 'admin'] &&
+        isOptionalString(data, 'levelId', 128) &&
+        isOptionalString(data, 'levelName', 80) &&
+        data.division is string && data.division.size() >= 1 && data.division.size() <= 80 &&
+        data.status in ['pending', 'claimed'] &&
+        isOptionalString(data, 'claimedBy', 128) &&
+        isValidId(data.createdBy) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isClaimingInvite(inviteId, expectedBaseRole, uid, data) {
+      let invPath = /databases/$(database)/documents/role_invites/$(inviteId);
+      return isValidId(inviteId) &&
+        isOwner(uid) &&
+        exists(invPath) &&
+        get(invPath).data.status == 'pending' &&
+        get(invPath).data.baseRole == expectedBaseRole &&
+        get(invPath).data.email == request.auth.token.email.lower() &&
+        data.email == request.auth.token.email.lower() &&
+        data.get('levelId', '') == get(invPath).data.get('levelId', '') &&
+        data.get('levelName', '') == get(invPath).data.get('levelName', '') &&
+        (expectedBaseRole != 'officer' || data.division == get(invPath).data.division) &&
+        getAfter(invPath).data.status == 'claimed' &&
+        getAfter(invPath).data.claimedBy == uid;
     }
 
     function isValidUserProfile(data) {
@@ -340,28 +395,85 @@ service cloud.firestore {
     match /admins/{uid} {
       allow get: if isValidId(uid) && (isOwner(uid) || isAdmin());
       allow list: if isAdmin();
-      allow create: if isAdmin() && isValidId(uid) && isValidAdminRole(incoming()) &&
-        incoming().uid == uid && incoming().createdAt == request.time;
+      allow create: if isValidId(uid) && isValidAdminRole(incoming()) &&
+        incoming().uid == uid &&
+        incoming().createdAt == request.time &&
+        (
+          isAdmin() ||
+          (('inviteId' in incoming()) && isClaimingInvite(incoming().inviteId, 'admin', uid, incoming()))
+        );
       allow update: if isAdmin() && isValidId(uid) && isValidAdminRole(incoming()) &&
         incoming().uid == existing().uid &&
         incoming().createdAt == existing().createdAt &&
-        incoming().diff(existing()).affectedKeys().hasOnly(['email', 'name']);
+        incoming().diff(existing()).affectedKeys().hasOnly(['email', 'name', 'levelId', 'levelName']);
       allow delete: if isAdmin() && isValidId(uid) && uid != request.auth.uid;
     }
 
     match /officers/{uid} {
       allow get: if isValidId(uid) && (isOwner(uid) || isOfficer());
       allow list: if isOfficer();
-      allow create: if isAdmin() && isValidId(uid) && isValidOfficerRole(incoming()) &&
+      allow create: if isValidId(uid) && isValidOfficerRole(incoming()) &&
         incoming().uid == uid &&
-        incoming().addedBy == request.auth.uid &&
-        incoming().createdAt == request.time;
+        incoming().createdAt == request.time &&
+        (
+          (isAdmin() && incoming().addedBy == request.auth.uid) ||
+          (('inviteId' in incoming()) &&
+            incoming().addedBy == get(/databases/$(database)/documents/role_invites/$(incoming().inviteId)).data.createdBy &&
+            isClaimingInvite(incoming().inviteId, 'officer', uid, incoming()))
+        );
       allow update: if isAdmin() && isValidId(uid) && isValidOfficerRole(incoming()) &&
         incoming().uid == existing().uid &&
         incoming().addedBy == existing().addedBy &&
         incoming().createdAt == existing().createdAt &&
-        incoming().diff(existing()).affectedKeys().hasOnly(['email', 'name', 'division']);
+        incoming().diff(existing()).affectedKeys().hasOnly(['email', 'name', 'division', 'levelId', 'levelName']);
       allow delete: if isAdmin() && isValidId(uid);
+    }
+
+    match /access_levels/{levelId} {
+      allow get: if isValidId(levelId) && isVerified();
+      allow list: if isOfficer();
+      allow create: if isAdmin() && isValidId(levelId) && isValidAccessLevel(incoming()) &&
+        incoming().id == levelId &&
+        incoming().createdBy == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidId(levelId) && isValidAccessLevel(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().createdBy == existing().createdBy &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['name', 'baseRole', 'description', 'permissions', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(levelId);
+    }
+
+    match /role_invites/{inviteId} {
+      allow get: if isValidId(inviteId) && (isAdmin() || (isVerified() && existing().email == request.auth.token.email.lower()));
+      allow list: if isVerified() && (isAdmin() || resource.data.email == request.auth.token.email.lower());
+      allow create: if isAdmin() && isValidId(inviteId) && isValidRoleInvite(incoming()) &&
+        incoming().id == inviteId &&
+        incoming().status == 'pending' &&
+        incoming().createdBy == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(inviteId) && isValidRoleInvite(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().createdBy == existing().createdBy &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'baseRole', 'levelId', 'levelName', 'division', 'updatedAt'])) ||
+          (isVerified() &&
+            existing().status == 'pending' &&
+            existing().email == request.auth.token.email.lower() &&
+            incoming().status == 'claimed' &&
+            incoming().claimedBy == request.auth.uid &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'claimedBy', 'updatedAt']) &&
+            (
+              (existing().baseRole == 'officer' && existsAfter(/databases/$(database)/documents/officers/$(request.auth.uid))) ||
+              (existing().baseRole == 'admin' && existsAfter(/databases/$(database)/documents/admins/$(request.auth.uid)))
+            ))
+        );
+      allow delete: if isAdmin() && isValidId(inviteId);
     }
 
     // ---------------------------------------------------------
@@ -376,7 +488,9 @@ service cloud.firestore {
         incoming().updatedAt == request.time &&
         (
           incoming().role == 'member' ||
-          (isBootstrappedAdmin() && incoming().role == 'admin')
+          (isBootstrappedAdmin() && incoming().role == 'admin') ||
+          (incoming().role == 'officer' && existsAfter(/databases/$(database)/documents/officers/$(uid))) ||
+          (incoming().role == 'admin' && existsAfter(/databases/$(database)/documents/admins/$(uid)))
         );
       allow update: if isValidId(uid) && isValidUserProfile(incoming()) &&
         incoming().uid == existing().uid &&
@@ -384,6 +498,10 @@ service cloud.firestore {
         incoming().updatedAt == request.time &&
         (
           (isOwner(uid) && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoUrl', 'updatedAt'])) ||
+          (isOwner(uid) && incoming().role == 'officer' && existsAfter(/databases/$(database)/documents/officers/$(uid)) &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoUrl', 'role', 'updatedAt'])) ||
+          (isOwner(uid) && incoming().role == 'admin' && existsAfter(/databases/$(database)/documents/admins/$(uid)) &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoUrl', 'role', 'updatedAt'])) ||
           (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoUrl', 'role', 'updatedAt']))
         );
       allow delete: if isAdmin() && isValidId(uid);

@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect, useState, useCallback } from 'react';
+import React, { createContext, useContext, useEffect, useState, useCallback, useMemo } from 'react';
 import {
   onAuthStateChanged,
   signInWithPopup,
@@ -6,11 +6,18 @@ import {
   type User,
 } from 'firebase/auth';
 import {
+  collection,
   doc,
   getDoc,
+  getDocs,
+  limit,
+  onSnapshot,
+  query,
   serverTimestamp,
   setDoc,
   updateDoc,
+  where,
+  writeBatch,
 } from 'firebase/firestore';
 import {
   auth,
@@ -21,8 +28,40 @@ import {
   OperationType,
   testConnection,
 } from '../firebase';
-import type { UserRole } from '../types';
-import { clampStr } from '../types';
+import type {
+  AccessLevel,
+  AdminDoc,
+  AppSection,
+  OfficerDoc,
+  RoleInvite,
+  UserRole,
+} from '../types';
+import {
+  ALL_APP_SECTIONS,
+  clampStr,
+  DEFAULT_OFFICER_PERMISSIONS,
+} from '../types';
+
+export type LoginMode = 'admin' | 'officer';
+
+const LOGIN_MODE_KEY = 'pmr_login_mode';
+
+function readStoredLoginMode(): LoginMode {
+  try {
+    const val = window.sessionStorage.getItem(LOGIN_MODE_KEY);
+    return val === 'admin' ? 'admin' : 'officer';
+  } catch {
+    return 'officer';
+  }
+}
+
+function storeLoginMode(mode: LoginMode) {
+  try {
+    window.sessionStorage.setItem(LOGIN_MODE_KEY, mode);
+  } catch {
+    // ignore storage restriction
+  }
+}
 
 interface AuthContextValue {
   user: User | null;
@@ -31,9 +70,18 @@ interface AuthContextValue {
   isAdmin: boolean;
   isOfficer: boolean;
   displayName: string;
+  levelId: string | null;
+  levelName: string;
+  assignedLevel: AccessLevel | null;
+  allowedSections: AppSection[];
+  canAccess: (section: AppSection) => boolean;
+  loginMode: LoginMode;
+  setLoginMode: (mode: LoginMode) => void;
+  portalMismatch: boolean;
+  clearPortalMismatch: () => void;
   signingIn: boolean;
   authError: string | null;
-  signInWithGoogle: () => Promise<void>;
+  signInWithGoogle: (mode?: LoginMode) => Promise<void>;
   signOut: () => Promise<void>;
   refreshRole: () => Promise<void>;
 }
@@ -44,24 +92,127 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [authReady, setAuthReady] = useState(false);
   const [role, setRole] = useState<UserRole>('member');
+  const [levelId, setLevelId] = useState<string | null>(null);
+  const [fallbackLevelName, setFallbackLevelName] = useState<string>('');
+  const [assignedLevel, setAssignedLevel] = useState<AccessLevel | null>(null);
+  const [loginMode, setLoginModeState] = useState<LoginMode>(readStoredLoginMode);
+  const [portalMismatch, setPortalMismatch] = useState(false);
   const [signingIn, setSigningIn] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
 
+  const setLoginMode = useCallback((mode: LoginMode) => {
+    setLoginModeState(mode);
+    storeLoginMode(mode);
+  }, []);
+
+  const clearPortalMismatch = useCallback(() => {
+    setPortalMismatch(false);
+    setLoginMode('officer');
+  }, [setLoginMode]);
+
   const syncUserAndRole = useCallback(async (u: User) => {
+    const emailLower = (u.email || '').trim().toLowerCase();
     const isBootstrapped =
-      u.emailVerified && u.email?.toLowerCase() === BOOTSTRAPPED_ADMIN_EMAIL.toLowerCase();
+      u.emailVerified && emailLower === BOOTSTRAPPED_ADMIN_EMAIL.toLowerCase();
+
+    const cleanName = clampStr(u.displayName || u.email?.split('@')[0] || 'Pengguna PMR', 120);
+    const cleanPhoto = clampStr(u.photoURL || '', 500);
+    const userRef = doc(db, 'users', u.uid);
 
     let resolvedRole: UserRole = isBootstrapped ? 'admin' : 'member';
+    let resolvedLevelId: string | null = null;
+    let resolvedLevelName = isBootstrapped ? 'Admin Utama' : '';
+    let claimedInviteInBatch = false;
 
     if (!isBootstrapped && u.emailVerified) {
       try {
         const adminSnap = await getDoc(doc(db, 'admins', u.uid));
         if (adminSnap.exists()) {
+          const data = adminSnap.data() as AdminDoc;
           resolvedRole = 'admin';
+          resolvedLevelId = data.levelId || null;
+          resolvedLevelName = data.levelName || 'Admin';
         } else {
           const officerSnap = await getDoc(doc(db, 'officers', u.uid));
           if (officerSnap.exists()) {
+            const data = officerSnap.data() as OfficerDoc;
             resolvedRole = 'officer';
+            resolvedLevelId = data.levelId || null;
+            resolvedLevelName = data.levelName || data.division || 'Petugas PMR';
+          } else if (emailLower) {
+            // Check if Admin pre-assigned this email to a role/level
+            const invSnap = await getDocs(
+              query(
+                collection(db, 'role_invites'),
+                where('email', '==', emailLower),
+                limit(5)
+              )
+            );
+            const pendingDoc = invSnap.docs.find(
+              (d) => (d.data() as RoleInvite).status === 'pending'
+            );
+            if (pendingDoc) {
+              const inv = pendingDoc.data() as RoleInvite;
+              const existingUserSnap = await getDoc(userRef);
+              const batch = writeBatch(db);
+
+              if (inv.baseRole === 'admin') {
+                const adminPayload: Record<string, unknown> = {
+                  uid: u.uid,
+                  email: emailLower,
+                  name: clampStr(inv.name || cleanName, 120),
+                  inviteId: inv.id,
+                  createdAt: serverTimestamp(),
+                };
+                if (inv.levelId) adminPayload.levelId = inv.levelId;
+                if (inv.levelName) adminPayload.levelName = inv.levelName;
+                batch.set(doc(db, 'admins', u.uid), adminPayload);
+              } else {
+                const officerPayload: Record<string, unknown> = {
+                  uid: u.uid,
+                  email: emailLower,
+                  name: clampStr(inv.name || cleanName, 120),
+                  division: clampStr(inv.division || inv.levelName || 'Petugas PMR', 80),
+                  inviteId: inv.id,
+                  addedBy: inv.createdBy,
+                  createdAt: serverTimestamp(),
+                };
+                if (inv.levelId) officerPayload.levelId = inv.levelId;
+                if (inv.levelName) officerPayload.levelName = inv.levelName;
+                batch.set(doc(db, 'officers', u.uid), officerPayload);
+              }
+
+              batch.update(doc(db, 'role_invites', inv.id), {
+                status: 'claimed',
+                claimedBy: u.uid,
+                updatedAt: serverTimestamp(),
+              });
+
+              if (!existingUserSnap.exists()) {
+                batch.set(userRef, {
+                  uid: u.uid,
+                  displayName: cleanName,
+                  photoUrl: cleanPhoto,
+                  role: inv.baseRole,
+                  createdAt: serverTimestamp(),
+                  updatedAt: serverTimestamp(),
+                });
+              } else {
+                batch.update(userRef, {
+                  displayName: cleanName,
+                  photoUrl: cleanPhoto,
+                  role: inv.baseRole,
+                  updatedAt: serverTimestamp(),
+                });
+              }
+
+              await batch.commit();
+              claimedInviteInBatch = true;
+              resolvedRole = inv.baseRole;
+              resolvedLevelId = inv.levelId || null;
+              resolvedLevelName =
+                inv.levelName || (inv.baseRole === 'admin' ? 'Admin' : inv.division || 'Petugas PMR');
+            }
           }
         }
       } catch (error) {
@@ -70,32 +221,39 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
 
     setRole(resolvedRole);
+    setLevelId(resolvedLevelId);
+    setFallbackLevelName(resolvedLevelName);
+
+    const activeMode = readStoredLoginMode();
+    if (activeMode === 'admin' && resolvedRole !== 'admin') {
+      setPortalMismatch(true);
+    } else {
+      setPortalMismatch(false);
+    }
 
     if (!u.emailVerified) return;
 
-    const cleanName = clampStr(u.displayName || u.email?.split('@')[0] || 'Pengguna PMR', 120);
-    const cleanPhoto = clampStr(u.photoURL || '', 500);
-    const userRef = doc(db, 'users', u.uid);
-
     try {
-      const existing = await getDoc(userRef);
-      if (!existing.exists()) {
-        await setDoc(userRef, {
-          uid: u.uid,
-          displayName: cleanName,
-          photoUrl: cleanPhoto,
-          role: isBootstrapped ? 'admin' : 'member',
-          createdAt: serverTimestamp(),
-          updatedAt: serverTimestamp(),
-        });
-      } else {
-        const cur = existing.data();
-        if (cur.displayName !== cleanName || (cur.photoUrl || '') !== cleanPhoto) {
-          await updateDoc(userRef, {
+      if (!claimedInviteInBatch) {
+        const existing = await getDoc(userRef);
+        if (!existing.exists()) {
+          await setDoc(userRef, {
+            uid: u.uid,
             displayName: cleanName,
             photoUrl: cleanPhoto,
+            role: isBootstrapped ? 'admin' : 'member',
+            createdAt: serverTimestamp(),
             updatedAt: serverTimestamp(),
           });
+        } else {
+          const cur = existing.data();
+          if (cur.displayName !== cleanName || (cur.photoUrl || '') !== cleanPhoto) {
+            await updateDoc(userRef, {
+              displayName: cleanName,
+              photoUrl: cleanPhoto,
+              updatedAt: serverTimestamp(),
+            });
+          }
         }
       }
 
@@ -111,6 +269,29 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
+  // Listen live to assigned AccessLevel doc so permission edits apply immediately
+  useEffect(() => {
+    if (!authReady || !user || !levelId || !user.emailVerified) {
+      setAssignedLevel(null);
+      return;
+    }
+    const unsub = onSnapshot(
+      doc(db, 'access_levels', levelId),
+      (snap) => {
+        if (snap.exists()) {
+          setAssignedLevel(snap.data() as AccessLevel);
+        } else {
+          setAssignedLevel(null);
+        }
+      },
+      (error) => {
+        console.warn('Assigned level listener notice:', error);
+        setAssignedLevel(null);
+      }
+    );
+    return unsub;
+  }, [authReady, user, levelId]);
+
   useEffect(() => {
     void testConnection();
     const unsub = onAuthStateChanged(auth, async (nextUser) => {
@@ -124,30 +305,40 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         }
       } else {
         setRole('member');
+        setLevelId(null);
+        setFallbackLevelName('');
+        setAssignedLevel(null);
+        setPortalMismatch(false);
       }
       setAuthReady(true);
     });
     return unsub;
   }, [syncUserAndRole]);
 
-  const signInWithGoogle = useCallback(async () => {
-    setSigningIn(true);
-    setAuthError(null);
-    try {
-      await signInWithPopup(auth, googleProvider);
-    } catch (err) {
-      const code = (err as { code?: string })?.code;
-      if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
-        setAuthError(null);
-      } else {
-        setAuthError('Gagal masuk dengan akun Google. Silakan coba kembali.');
+  const signInWithGoogle = useCallback(
+    async (mode?: LoginMode) => {
+      const targetMode = mode || loginMode;
+      setLoginMode(targetMode);
+      setSigningIn(true);
+      setAuthError(null);
+      try {
+        await signInWithPopup(auth, googleProvider);
+      } catch (err) {
+        const code = (err as { code?: string })?.code;
+        if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
+          setAuthError(null);
+        } else {
+          setAuthError('Gagal masuk dengan akun Google. Silakan coba kembali.');
+        }
+      } finally {
+        setSigningIn(false);
       }
-    } finally {
-      setSigningIn(false);
-    }
-  }, []);
+    },
+    [loginMode, setLoginMode]
+  );
 
   const signOut = useCallback(async () => {
+    setPortalMismatch(false);
     await firebaseSignOut(auth);
   }, []);
 
@@ -157,6 +348,35 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }, [syncUserAndRole]);
 
+  const allowedSections = useMemo<AppSection[]>(() => {
+    if (role === 'admin') {
+      if (assignedLevel && assignedLevel.permissions?.length > 0) {
+        const set = new Set<AppSection>([...assignedLevel.permissions, 'dashboard', 'access']);
+        return ALL_APP_SECTIONS.filter((s) => set.has(s));
+      }
+      return ALL_APP_SECTIONS;
+    }
+    if (role === 'officer') {
+      if (assignedLevel && assignedLevel.permissions?.length > 0) {
+        const set = new Set<AppSection>(assignedLevel.permissions.filter((p) => p !== 'access'));
+        set.add('dashboard');
+        return DEFAULT_OFFICER_PERMISSIONS.filter((s) => set.has(s));
+      }
+      return DEFAULT_OFFICER_PERMISSIONS;
+    }
+    return ['materials'];
+  }, [role, assignedLevel]);
+
+  const canAccess = useCallback(
+    (section: AppSection) => allowedSections.includes(section),
+    [allowedSections]
+  );
+
+  const levelName =
+    assignedLevel?.name ||
+    fallbackLevelName ||
+    (role === 'admin' ? 'Admin Unit' : role === 'officer' ? 'Petugas PMR' : 'Anggota');
+
   const value: AuthContextValue = {
     user,
     authReady,
@@ -164,6 +384,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     isAdmin: role === 'admin',
     isOfficer: role === 'admin' || role === 'officer',
     displayName: user?.displayName || user?.email?.split('@')[0] || 'Petugas PMR',
+    levelId,
+    levelName,
+    assignedLevel,
+    allowedSections,
+    canAccess,
+    loginMode,
+    setLoginMode,
+    portalMismatch,
+    clearPortalMismatch,
     signingIn,
     authError,
     signInWithGoogle,

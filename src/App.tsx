@@ -143,7 +143,18 @@ const SECTION_TITLES: Record<AppSection, { title: string; subtitle: string }> = 
 };
 
 function AppWorkspace() {
-  const { user, authReady, role, isAdmin, isOfficer, displayName, signOut } = useAuth();
+  const {
+    user,
+    authReady,
+    isAdmin,
+    isOfficer,
+    displayName,
+    levelName,
+    canAccess,
+    portalMismatch,
+    clearPortalMismatch,
+    signOut,
+  } = useAuth();
   const { settings } = useSettings();
   const [section, setSection] = useState<AppSection>('dashboard');
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
@@ -325,6 +336,14 @@ function AppWorkspace() {
     };
   }, [authReady, user, isOfficer]);
 
+  // Redirect to dashboard if live level permissions revoke the current section
+  useEffect(() => {
+    if (!authReady || !user || !isOfficer) return;
+    if (!canAccess(section)) {
+      setSection('dashboard');
+    }
+  }, [authReady, user, isOfficer, section, canAccess]);
+
   const handleSeedDemo = async () => {
     if (!user) return;
     setSeeding(true);
@@ -354,6 +373,43 @@ function AppWorkspace() {
     return <LoginScreen />;
   }
 
+  if (portalMismatch && !isAdmin) {
+    return (
+      <div className="min-h-screen bg-[#F8F9FA] flex items-center justify-center p-4">
+        <div className="w-full max-w-md bg-white border border-slate-200 rounded-2xl p-7 space-y-5 text-center">
+          <div className="flex justify-center">
+            <UnitLogo logoUrl={settings.logoUrl} unitName={settings.unitName} size={42} />
+          </div>
+          <div>
+            <h1 className="font-display text-lg font-semibold text-slate-900">
+              Akses Portal Admin Ditolak
+            </h1>
+            <p className="text-sm text-slate-600 mt-2 leading-relaxed">
+              Akun <strong>{user.email}</strong> saat ini terdaftar dengan level{' '}
+              <strong>{levelName}</strong> dan belum memiliki izin Admin.
+            </p>
+          </div>
+          <div className="space-y-2.5 pt-2">
+            <button
+              type="button"
+              onClick={clearPortalMismatch}
+              className="w-full px-4 py-2.5 text-sm font-medium text-white bg-[#B91C1C] hover:bg-[#991B1B] rounded-lg cursor-pointer"
+            >
+              {isOfficer ? 'Lanjutkan ke Portal Petugas' : 'Buka Halaman Anggota'}
+            </button>
+            <button
+              type="button"
+              onClick={() => void signOut()}
+              className="w-full px-4 py-2.5 text-sm font-medium text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg cursor-pointer"
+            >
+              Gunakan Akun Google Lain
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   if (!isOfficer) {
     return (
       <>
@@ -372,11 +428,15 @@ function AppWorkspace() {
   }
 
   const navigate = (next: AppSection) => {
+    if (!canAccess(next)) {
+      pushToast('error', 'Level akses Anda belum memiliki izin untuk membuka menu tersebut.');
+      return;
+    }
     setSection(next);
     setMobileNavOpen(false);
   };
 
-  const roleLabel = role === 'admin' ? 'Admin Unit' : 'Petugas PMR';
+  const roleLabel = levelName;
   const headerInfo = SECTION_TITLES[section];
 
   const renderSidebarContent = () => (
@@ -407,7 +467,9 @@ function AppWorkspace() {
 
       <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-5" aria-label="Menu utama">
         {NAV_GROUPS.map((group) => {
-          const visibleItems = group.items.filter((i) => !i.adminOnly || isAdmin);
+          const visibleItems = group.items.filter(
+            (i) => (!i.adminOnly || isAdmin) && canAccess(i.id)
+          );
           if (visibleItems.length === 0) return null;
           return (
             <div key={group.label}>
